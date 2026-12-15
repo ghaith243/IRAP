@@ -12,6 +12,8 @@ export interface UtilisateurConnecte {
   nom: string;
   email: string;
   roles: Role[];
+  /** Mot de passe temporaire à remplacer avant toute autre action. */
+  doitChangerMotDePasse: boolean;
 }
 
 declare module 'express-serve-static-core' {
@@ -21,28 +23,56 @@ declare module 'express-serve-static-core' {
 }
 
 /** Seule forme sous laquelle un utilisateur sort de l'API : jamais motDePasseHache. */
-export function versUtilisateurPublic(u: { _id: unknown; nom: string; email: string; roles: readonly string[] }): UtilisateurConnecte {
-  return { id: String(u._id), nom: u.nom, email: u.email, roles: [...u.roles] as Role[] };
+export function versUtilisateurPublic(u: {
+  _id: unknown;
+  nom: string;
+  email: string;
+  roles: readonly string[];
+  doitChangerMotDePasse?: boolean | null;
+}): UtilisateurConnecte {
+  return {
+    id: String(u._id),
+    nom: u.nom,
+    email: u.email,
+    roles: [...u.roles] as Role[],
+    doitChangerMotDePasse: u.doitChangerMotDePasse === true,
+  };
+}
+
+export interface OptionsConnexion {
+  /**
+   * Laisse passer un compte dont le mot de passe temporaire n'est pas encore changé.
+   * Réservé à /auth/me et /auth/mot-de-passe : partout ailleurs, ce compte reçoit 403 mot_de_passe_a_changer.
+   */
+  autoriserMotDePasseATChanger?: boolean;
 }
 
 const refuser = (res: Response) => repondreErreur(res, 401, 'non_connecte', 'Connexion requise');
 
 /**
- * 401 si le cookie manque, si le jeton est invalide ou expiré, ou si l'utilisateur est supprimé ou désactivé.
+ * 401 si le cookie manque, si le jeton est invalide, expiré ou d'une ancienne version, ou si l'utilisateur est
+ * supprimé ou désactivé. 403 mot_de_passe_a_changer tant que le mot de passe temporaire n'est pas remplacé.
  * L'utilisateur est relu en base à chaque requête : une désactivation agit tout de suite, et ses rôles
  * sont ceux de la base, pas ceux du jeton.
  */
-export function exigerConnexion(auth: ConfigAuth): RequestHandler {
+export function exigerConnexion(auth: ConfigAuth, options: OptionsConnexion = {}): RequestHandler {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
       const jeton = lireCookie(req.headers.cookie, NOM_COOKIE);
       const contenu = jeton ? await lireJeton(auth, jeton) : null;
       if (!contenu || !mongoose.isValidObjectId(contenu.sub)) return refuser(res);
 
-      const utilisateur = await User.findById(contenu.sub).select('nom email roles actif').lean();
+      const utilisateur = await User.findById(contenu.sub)
+        .select('nom email roles actif versionJeton doitChangerMotDePasse')
+        .lean();
       if (!utilisateur || !utilisateur.actif) return refuser(res);
+      // lean() n'applique pas les valeurs par défaut : un compte d'avant US-102 n'a pas de versionJeton (= 0).
+      if (contenu.version !== (utilisateur.versionJeton ?? 0)) return refuser(res);
 
       req.utilisateur = versUtilisateurPublic(utilisateur);
+      if (req.utilisateur.doitChangerMotDePasse && !options.autoriserMotDePasseATChanger) {
+        return repondreErreur(res, 403, 'mot_de_passe_a_changer', 'Vous devez changer votre mot de passe temporaire avant de continuer');
+      }
       next();
     } catch (erreur) {
       next(erreur);

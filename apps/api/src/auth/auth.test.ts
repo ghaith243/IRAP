@@ -49,7 +49,13 @@ describe('POST /auth/login', () => {
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
-      utilisateur: { id: String(u._id), nom: 'Aïcha Test', email: 'aicha@irap.local', roles: ['collecteur', 'valideur'] },
+      utilisateur: {
+        id: String(u._id),
+        nom: 'Aïcha Test',
+        email: 'aicha@irap.local',
+        roles: ['collecteur', 'valideur'],
+        doitChangerMotDePasse: false,
+      },
     });
     const cookie = cookieDe(res);
     expect(cookie).toMatch(/HttpOnly/i);
@@ -153,7 +159,13 @@ describe('GET /auth/me', () => {
     const cookie = valeurCookie(await login(app, 'aicha@irap.local', MOT_DE_PASSE));
     const res = await request(app).get('/api/v1/auth/me').set('Cookie', cookie);
     expect(res.status).toBe(200);
-    expect(res.body.utilisateur).toEqual({ id: String(u._id), nom: 'Aïcha Test', email: 'aicha@irap.local', roles: ['administrateur'] });
+    expect(res.body.utilisateur).toEqual({
+      id: String(u._id),
+      nom: 'Aïcha Test',
+      email: 'aicha@irap.local',
+      roles: ['administrateur'],
+      doitChangerMotDePasse: false,
+    });
   });
 
   it('refuse l’absence de cookie : 401', async () => {

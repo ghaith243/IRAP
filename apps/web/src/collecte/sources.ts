@@ -2,12 +2,15 @@
  * Sources matérielles de la collecte : GPS et caméra. Derrière une interface, pour que le mode
  * simulation (US-107) puisse les remplacer sans toucher à l'écran de collecte.
  */
+import { capturerImage, type ImageCapturee } from './capture';
 import type { PositionGps } from './declencheur';
 
 export interface SourceGps {
   /** Commence à émettre des positions. onErreur reçoit un message lisible. */
   demarrer(surPosition: (p: PositionGps) => void, surErreur: (message: string) => void): void;
   arreter(): void;
+  /** Appelé quand la collecte démarre. Sert au faux GPS de la simulation, qui ne se met en route qu'à ce moment. */
+  collecteDemarree?(): void;
 }
 
 export interface SourceCamera {
@@ -16,6 +19,8 @@ export interface SourceCamera {
   arreter(): void;
   /** La caméra fournit-elle encore des images (elle peut être coupée en arrière-plan) ? */
   actif(): boolean;
+  /** Prend une image du flux, sans appui : 1280 px de large au plus, JPEG qualité 0,8, et sa miniature. */
+  capturer(): Promise<ImageCapturee>;
 }
 
 const MESSAGES_GPS: Record<number, string> = {
@@ -67,8 +72,10 @@ export function messageCamera(e: unknown): string {
 
 export function cameraReelle(): SourceCamera {
   let flux: MediaStream | null = null;
+  let affichage: HTMLVideoElement | null = null;
   return {
     async demarrer(video) {
+      affichage = video;
       if (!navigator.mediaDevices?.getUserMedia) {
         throw new Error('Ce navigateur ne peut pas ouvrir la caméra (HTTPS requis).');
       }
@@ -91,6 +98,11 @@ export function cameraReelle(): SourceCamera {
     },
     actif() {
       return flux?.getVideoTracks().some((t) => t.readyState === 'live') ?? false;
+    },
+    async capturer() {
+      const v = affichage;
+      if (!v || v.readyState < 2 || v.videoWidth === 0) throw new Error('Caméra pas prête');
+      return capturerImage(v, v.videoWidth, v.videoHeight);
     },
   };
 }

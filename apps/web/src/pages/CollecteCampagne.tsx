@@ -11,7 +11,9 @@ import { Declencheur, type PositionGps } from '../collecte/declencheur';
 import { VerrouEcran } from '../collecte/ecran';
 import { nombre, msVersKmh } from '../collecte/format';
 import { useBatterie, usePortrait } from '../collecte/hooks';
-import { cameraReelle, gpsReel, type SourceCamera, type SourceGps } from '../collecte/sources';
+import { creerCamera, creerGps, modeSimulation } from '../collecte/fabrique';
+import { vitesseSimulee } from '../collecte/simulation';
+import type { SourceCamera, SourceGps } from '../collecte/sources';
 
 type Etat = 'preparation' | 'en_cours' | 'pause';
 type CausePause = 'manuelle' | 'arriere_plan';
@@ -32,7 +34,12 @@ export function CollecteCampagne() {
   const [brancheCochee, setBrancheCochee] = useState(false);
   const [position, setPosition] = useState<PositionGps | null>(null);
   const [erreurGps, setErreurGps] = useState<string | null>(null);
-  const [mesure, setMesure] = useState<{ photos: number; prochaineM: number | null }>({ photos: 0, prochaineM: null });
+  const [mesure, setMesure] = useState<{ photos: number; manquees: number; prochaineM: number | null }>({
+    photos: 0,
+    manquees: 0,
+    prochaineM: null,
+  });
+  const [simulation] = useState(modeSimulation);
   const [erreur, setErreur] = useState<string | null>(null);
   const [occupe, setOccupe] = useState(false);
   const [confirmerArret, setConfirmerArret] = useState(false);
@@ -61,19 +68,35 @@ export function CollecteCampagne() {
     };
   }, [id]);
 
-  const surPosition = useCallback((pos: PositionGps) => {
-    setPosition(pos);
-    setErreurGps(null);
-    const d = declencheur.current;
-    if (!d || etatRef.current !== 'en_cours') return;
-    const r = d.ajouter(pos);
-    setMesure((m) => ({ photos: m.photos + (r.declenche ? 1 : 0), prochaineM: r.prochaineDansM }));
+  /** Prend la photo depuis le flux de la caméra, sans appui. */
+  const photographier = useCallback(async () => {
+    try {
+      const source = camera.current;
+      if (!source) throw new Error('Caméra fermée');
+      await source.capturer();
+      setMesure((m) => ({ ...m, photos: m.photos + 1 }));
+    } catch {
+      setMesure((m) => ({ ...m, manquees: m.manquees + 1 }));
+    }
   }, []);
+
+  const surPosition = useCallback(
+    (pos: PositionGps) => {
+      setPosition(pos);
+      setErreurGps(null);
+      const d = declencheur.current;
+      if (!d || etatRef.current !== 'en_cours') return;
+      const r = d.ajouter(pos);
+      setMesure((m) => ({ ...m, prochaineM: r.prochaineDansM }));
+      if (r.declenche) void photographier();
+    },
+    [photographier],
+  );
 
   // Le GPS tourne dès l'ouverture de la campagne : la liste de contrôle affiche sa précision en direct.
   useEffect(() => {
     if (!detail) return;
-    const source = gpsReel();
+    const source = creerGps(detail.route.trace, detail.campagne.sens);
     gps.current = source;
     source.demarrer(surPosition, setErreurGps);
     return () => {
@@ -116,8 +139,8 @@ export function CollecteCampagne() {
   }, []);
 
   const precisionMaxM = detail?.precisionMaxM ?? 20;
-  const brancheAuto = batterie.disponible;
-  const branche = brancheAuto ? batterie.branche === true : brancheCochee;
+  const brancheAuto = simulation || batterie.disponible;
+  const branche = simulation ? true : brancheAuto ? batterie.branche === true : brancheCochee;
   const precisionOk = gpsPrecis(position?.precisionM ?? null, precisionMaxM);
   const pret = toutEstPret({ fixe, precisionM: position?.precisionM ?? null, precisionMaxM, branche });
 
@@ -125,7 +148,7 @@ export function CollecteCampagne() {
     if (!detail || !videoRef.current) return;
     setErreur(null);
     setOccupe(true);
-    const source = cameraReelle();
+    const source = creerCamera();
     try {
       await source.demarrer(videoRef.current);
       camera.current = source;
@@ -135,8 +158,9 @@ export function CollecteCampagne() {
         setDetail({ ...detail, campagne: { ...detail.campagne, statut: 'en_cours' } });
       }
       declencheur.current = new Declencheur(detail.campagne.pasPhotoKm * 1000, detail.precisionMaxM);
-      setMesure({ photos: 0, prochaineM: null });
+      setMesure({ photos: 0, manquees: 0, prochaineM: null });
       setCause(null);
+      gps.current?.collecteDemarree?.();
       changerEtat('en_cours');
     } catch (e) {
       source.arreter();
@@ -225,6 +249,11 @@ export function CollecteCampagne() {
           <p>
             <Link to="/collecte">← Mes campagnes</Link>
           </p>
+          {simulation && (
+            <p className="alerte">
+              Mode simulation : fausse caméra et faux GPS qui suit la route à {nombre(vitesseSimulee())} km/h.
+            </p>
+          )}
           <h1>{route.nom}</h1>
           <p className="discret">
             {campagne.sens} · {new Date(campagne.date).toLocaleDateString('fr-FR')} · une photo tous les{' '}
@@ -292,7 +321,9 @@ export function CollecteCampagne() {
             <span>{nombre(vitesse)} km/h</span>
             <span>
               <strong>{mesure.photos}</strong> photo{mesure.photos > 1 ? 's' : ''}
+              {mesure.manquees > 0 && <span className="hud-ko"> ({mesure.manquees} manquée{mesure.manquees > 1 ? 's' : ''})</span>}
             </span>
+            {simulation && <span className="hud-sim">SIMULATION</span>}
             <span>
               prochaine photo dans <strong>{nombre(mesure.prochaineM)}</strong> m
             </span>

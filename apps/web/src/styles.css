@@ -421,3 +421,8 @@ button.grand {
   flex-wrap: wrap;
   justify-content: center;
 }
+
+.hud-sim {
+  color: #ffd54f;
+  font-weight: 700;
+}

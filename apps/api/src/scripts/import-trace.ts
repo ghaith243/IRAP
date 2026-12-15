@@ -10,15 +10,19 @@
  *
  * Positions au format latitude,longitude (copiées depuis Google Maps ou OpenStreetMap).
  * Vérifiez toujours le tracé obtenu : OSRM prend le chemin le plus rapide, ajoutez des --via si besoin.
+ *
+ * --a-blanc : calcule le tracé et l'écrit dans data/apercu/<route>.geojson (à glisser sur https://geojson.io)
+ *   sans toucher à la base. --controle-pk 467.9 (répétable) affiche la position de ce PK sur le tracé.
+ * Un tracé dont la longueur s'écarte de plus de 2 % des PK n'est jamais enregistré.
  */
 import { CLASSES_ROUTE, type ClasseRoute, type LigneGeoJSON } from '@irap/shared';
 import mongoose from 'mongoose';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { RACINE, config } from '../config';
-import { longueurKm } from '../geo/pk';
-import { ecartLongueur, extraireLigne, lireLatLon, urlOsrm } from '../geo/trace';
+import { longueurKm, positionDepuisPk } from '../geo/pk';
+import { ECART_LONGUEUR_MAX, ecartLongueur, extraireLigne, lireLatLon, urlOsrm } from '../geo/trace';
 import { Route } from '../models';
 
 async function traceDepuisOsrm(depart: string, arrivee: string, vias: string[]): Promise<LigneGeoJSON> {
@@ -43,6 +47,8 @@ async function main() {
       arrivee: { type: 'string' },
       via: { type: 'string', multiple: true, default: [] },
       fichier: { type: 'string' },
+      'a-blanc': { type: 'boolean', default: false },
+      'controle-pk': { type: 'string', multiple: true, default: [] },
     },
   });
 
@@ -62,17 +68,48 @@ async function main() {
   const longueur = longueurKm(trace);
   console.log(`Tracé obtenu : ${trace.coordinates.length} points, ${longueur.toFixed(2)} km`);
 
-  await mongoose.connect(config.mongoUrl, { serverSelectionTimeoutMS: 5000 });
-  const existante = await Route.findOne({ nom: values.route });
-  const pkDebut = values['pk-debut'] !== undefined ? Number(values['pk-debut']) : existante?.pkDebut ?? 0;
+  let existante: { pkDebut: number; pkFin: number } | null = null;
+  if (!values['a-blanc']) {
+    await mongoose.connect(config.mongoUrl, { serverSelectionTimeoutMS: 5000 });
+    existante = await Route.findOne({ nom: values.route });
+  }
+  const pkDebut = values['pk-debut'] !== undefined ? Number(values['pk-debut']) : existante?.pkDebut;
   const pkFin =
-    values['pk-fin'] !== undefined ? Number(values['pk-fin']) : existante?.pkFin ?? Math.round(longueur * 1000) / 1000;
+    values['pk-fin'] !== undefined
+      ? Number(values['pk-fin'])
+      : (existante?.pkFin ?? (values['a-blanc'] ? undefined : Math.round(longueur * 1000) / 1000));
+  if (pkDebut === undefined || pkFin === undefined || Number.isNaN(pkDebut) || Number.isNaN(pkFin)) {
+    throw new Error('En mode --a-blanc, indiquez --pk-debut et --pk-fin');
+  }
 
   const ecart = ecartLongueur(longueur, pkDebut, pkFin);
-  if (ecart > 0.02) {
-    console.warn(
-      `Attention : le tracé fait ${longueur.toFixed(2)} km pour des PK de ${pkDebut} à ${pkFin} ` +
-        `(écart de ${(ecart * 100).toFixed(1)} %). Vérifiez le départ, l'arrivée et les points --via.`,
+  console.log(
+    `PK ${pkDebut} → ${pkFin} : ${(pkFin - pkDebut).toFixed(2)} km attendus, ${longueur.toFixed(2)} km mesurés, ` +
+      `écart ${(ecart * 100).toFixed(2)} % (limite ${ECART_LONGUEUR_MAX * 100} %)`,
+  );
+
+  for (const pk of values['controle-pk'] ?? []) {
+    const [lon, lat] = positionDepuisPk(trace, pkDebut, Number(pk));
+    console.log(`Contrôle : le PK ${pk} tombe en ${lat.toFixed(6)},${lon.toFixed(6)}`);
+  }
+
+  if (values['a-blanc']) {
+    const dossier = path.join(RACINE, 'data', 'apercu');
+    await mkdir(dossier, { recursive: true });
+    const fichierApercu = path.join(dossier, `${values.route}.geojson`);
+    const feature = { type: 'Feature', properties: { route: values.route, pkDebut, pkFin }, geometry: trace };
+    await writeFile(fichierApercu, JSON.stringify(feature), 'utf8');
+    console.log(`À blanc : rien n'est enregistré. Aperçu écrit dans ${fichierApercu}`);
+    console.log('Glissez ce fichier sur https://geojson.io pour contrôler le tracé.');
+    if (ecart > ECART_LONGUEUR_MAX) process.exitCode = 1;
+    return;
+  }
+
+  if (ecart > ECART_LONGUEUR_MAX) {
+    throw new Error(
+      `le tracé fait ${longueur.toFixed(2)} km pour des PK de ${pkDebut} à ${pkFin} ` +
+        `(écart de ${(ecart * 100).toFixed(1)} %, limite ${ECART_LONGUEUR_MAX * 100} %). ` +
+        `Rien n'est enregistré : vérifiez le départ, l'arrivée et les points --via.`,
     );
   }
 

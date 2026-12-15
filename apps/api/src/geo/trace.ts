@@ -44,6 +44,9 @@ export function extraireLigne(geojson: unknown): LigneGeoJSON {
   throw new Error(`Géométrie non prise en charge : ${g?.type ?? 'inconnue'} (une LineString est attendue)`);
 }
 
+/** Écart relatif maximal toléré entre la longueur du tracé et l'étendue des PK (2 %). */
+export const ECART_LONGUEUR_MAX = 0.02;
+
 /** Écart relatif entre la longueur du tracé et l'étendue des PK déclarés. */
 export function ecartLongueur(longueurTraceKm: number, pkDebut: number, pkFin: number): number {
   const attendu = pkFin - pkDebut;

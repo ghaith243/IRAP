@@ -137,6 +137,30 @@ npm run import-trace -- --route RN19 --classe RN --pk-debut 0 --pk-fin 18 --fich
 
 Le script signale un tracé dont la longueur s'écarte de plus de 2 % des PK déclarés.
 
+### Tracés partagés dans le dépôt
+
+Les tracés des routes inspectées à Médenine en 2022 sont versionnés dans `docs/traces/` (voir `docs/traces/README.md` : sources, PK, écarts ; ces tracés sont **provisoires**). Pour les recharger dans votre base :
+
+```powershell
+docker compose up -d mongo
+npm run import-trace -- --route "RN1 Gabès-Médenine" --classe RN --pk-debut 452.1 --pk-fin 476.7 --fichier docs/traces/RN1_Gabes-Medenine.geojson
+npm run import-trace -- --route "RN1 Médenine-Hassi Amor" --classe RN --pk-debut 482.6 --pk-fin 494.8 --fichier docs/traces/RN1_Medenine-Hassi_Amor.geojson
+npm run import-trace -- --route RN19 --classe RN --pk-debut 0 --pk-fin 10.4 --fichier docs/traces/RN19.geojson
+```
+
+Pour contrôler un tracé et le partager :
+
+```powershell
+# essai à blanc : écrit data/apercu/<route>.geojson (à glisser sur geojson.io), sans toucher à la base
+npm run import-trace -- --route RN19 --classe RN --pk-debut 0 --pk-fin 10.4 --depart "33.34329,10.49076" --arrivee "33.253855,10.461599" --controle-pk 0.5 --a-blanc
+# comparer le tracé en base aux voies OpenStreetMap (un appel Overpass : ne pas l'enchaîner en boucle)
+npm run verifier-trace -- --route RN19 --ref RN19
+# exporter un tracé en base vers un fichier GeoJSON
+npm run export-trace -- --route RN19 --sortie docs/traces/RN19.geojson
+```
+
+L'import refuse d'enregistrer un tracé dont la longueur s'écarte de plus de 2 % de (PK de fin − PK de début).
+
 ## 7. Préparer les images d'entraînement (IA-202, IA-205)
 
 1. **Filmez** vos trajets de jour, en 1080p, en mode paysage, téléphone fixé au pare-brise ou tenu par un passager. Jamais par le conducteur.

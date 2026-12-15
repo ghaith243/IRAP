@@ -1,9 +1,10 @@
 /** Administration des comptes (US-102) : liste filtrable, création, modification, activation, réinitialisation. */
 import { ROLES, type CompteUtilisateur, type CorpsModificationCompte, type CorpsNouveauCompte, type Role } from '@irap/shared';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { ErreurApi, appelApi } from '../../api';
+import { appelApi } from '../../api';
 import { useAuth } from '../../auth/contexte';
 import { genererMotDePasse } from '../../comptes/generer';
+import { messageErreur } from '../../erreurs';
 
 const LIBELLE_ROLE: Record<Role, string> = {
   administrateur: 'Administrateur',
@@ -11,13 +12,6 @@ const LIBELLE_ROLE: Record<Role, string> = {
   valideur: 'Valideur',
   consultant: 'Consultant',
 };
-
-/** Le message de l'API, avec le détail champ par champ s'il y en a. */
-function messageErreur(e: unknown): string {
-  if (!(e instanceof ErreurApi)) return 'Une erreur inattendue est survenue.';
-  const details = e.details && typeof e.details === 'object' ? Object.values(e.details as Record<string, string>) : [];
-  return details.length > 0 ? `${e.message} : ${details.join(' ; ')}` : e.message;
-}
 
 const dateFr = (iso: string | null) => (iso ? new Date(iso).toLocaleString('fr-FR') : 'jamais');
 
@@ -254,7 +248,7 @@ export function Comptes() {
       {comptes?.length === 0 && <p className="discret">Aucun compte ne correspond à ces filtres.</p>}
       {comptes && comptes.length > 0 && (
         <div className="defile">
-          <table className="comptes">
+          <table className="comptes tableau-cartes">
             <thead>
               <tr>
                 <th>Nom</th>
@@ -268,14 +262,14 @@ export function Comptes() {
             <tbody>
               {comptes.map((c) => (
                 <tr key={c.id} className={c.actif ? undefined : 'inactif'}>
-                  <td>{c.nom}</td>
-                  <td>{c.email}</td>
-                  <td>{c.roles.map((r) => LIBELLE_ROLE[r]).join(', ')}</td>
-                  <td>
+                  <td data-libelle="Nom">{c.nom}</td>
+                  <td data-libelle="Email">{c.email}</td>
+                  <td data-libelle="Rôles">{c.roles.map((r) => LIBELLE_ROLE[r]).join(', ')}</td>
+                  <td data-libelle="Statut">
                     {c.actif ? 'Actif' : 'Désactivé'}
                     {c.doitChangerMotDePasse && <span className="discret"> · mot de passe temporaire</span>}
                   </td>
-                  <td>{dateFr(c.derniereConnexion)}</td>
+                  <td data-libelle="Dernière connexion">{dateFr(c.derniereConnexion)}</td>
                   <td className="actions">
                     <button type="button" onClick={() => setFormulaire(c)}>
                       Modifier

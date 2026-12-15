@@ -22,6 +22,7 @@ body {
 
 .entete {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -52,7 +53,7 @@ body {
 }
 
 .contenu {
-  max-width: 900px;
+  max-width: 1100px;
   margin: 0 auto;
   padding: 1rem;
 }
@@ -349,4 +350,277 @@ button:disabled {
 .mdp-affiche code {
   font-size: 1.25rem;
   letter-spacing: 0.05em;
+}
+
+/* Routes (US-103) */
+a.bouton,
+button.bouton {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--bord);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--encre);
+  text-decoration: none;
+  font: inherit;
+}
+
+a.bouton.principal {
+  border-color: var(--bleu);
+  background: var(--bleu);
+  color: #fff;
+}
+
+.carte {
+  width: 100%;
+  margin: 0.75rem 0;
+  border: 1px solid var(--bord);
+  border-radius: 8px;
+  z-index: 0;
+}
+
+.badge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.badge-demo {
+  background: var(--bleu-clair);
+  color: var(--bleu);
+}
+
+.badge-alerte {
+  background: #fdf0ef;
+  color: var(--ko);
+  border: 1px solid var(--ko);
+}
+
+.zone-depot {
+  padding: 1.25rem;
+  border: 2px dashed var(--bord);
+  border-radius: 8px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.zone-depot p {
+  margin: 0.2rem 0;
+}
+
+.zone-depot.survol,
+.zone-depot:focus-visible {
+  border-color: var(--bleu);
+  background: var(--bleu-clair);
+}
+
+.formulaire-large {
+  max-width: 100%;
+}
+
+.deux-colonnes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.deux-colonnes input {
+  width: 100%;
+}
+
+.ecart-ok {
+  padding: 0.75rem;
+  border-left: 4px solid var(--ok);
+  background: #eef8f0;
+}
+
+.fiche-infos {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+}
+
+.fiche-infos dt {
+  font-weight: 600;
+}
+
+.fiche-infos dd {
+  margin: 0;
+}
+
+/* Tronçons (US-104) */
+.legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.pastille-couleur {
+  display: inline-block;
+  width: 1.5rem;
+  height: 0.5rem;
+  margin-right: 0.35rem;
+  border-radius: 3px;
+  vertical-align: middle;
+}
+
+.coupe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.coupe input {
+  width: 8rem;
+}
+
+.tableau-troncons input:not([type='checkbox']) {
+  width: 6.5rem;
+}
+
+.problemes {
+  padding: 0.75rem 0.75rem 0.75rem 2rem;
+  border-left: 4px solid var(--ko);
+  background: #fdf0ef;
+}
+
+/* Affichage sur téléphone (sous 700 px) */
+.menu-bouton,
+.lien-mobile {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .contenu {
+    padding: 0.75rem;
+  }
+
+  /* En-tête : marque, bouton ☰ et Déconnexion sur une ligne ; le menu s'ouvre dessous. */
+  .entete {
+    gap: 0.5rem 0.75rem;
+  }
+
+  .menu-bouton {
+    display: inline-block;
+    order: 2;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0.25rem 0.6rem;
+    font-size: 1.4rem;
+    line-height: 1;
+  }
+
+  .entete .utilisateur {
+    order: 3;
+  }
+
+  .entete .nom-utilisateur,
+  .entete .lien-bureau {
+    display: none;
+  }
+
+  .lien-mobile {
+    display: inline;
+  }
+
+  .entete nav {
+    display: none;
+    order: 4;
+    width: 100%;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .entete nav.ouvert {
+    display: flex;
+  }
+
+  .entete nav a {
+    padding: 0.75rem 0.25rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
+    opacity: 1;
+  }
+
+  /* Tableaux : chaque ligne devient une carte « libellé : valeur ». */
+  .tableau-cartes,
+  .tableau-cartes tbody,
+  .tableau-cartes tr,
+  .tableau-cartes td {
+    display: block;
+    width: 100%;
+  }
+
+  .tableau-cartes thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .tableau-cartes tr {
+    margin-bottom: 0.75rem;
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--bord);
+    border-radius: 8px;
+    background: #fff;
+  }
+
+  .tableau-cartes td,
+  .comptes.tableau-cartes th,
+  .comptes.tableau-cartes td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.4rem 0;
+    border-bottom: 1px solid #eef1f4;
+    text-align: right;
+  }
+
+  .tableau-cartes td:last-child {
+    border-bottom: 0;
+  }
+
+  .tableau-cartes td::before {
+    content: attr(data-libelle);
+    flex: 0 0 40%;
+    font-weight: 600;
+    text-align: left;
+  }
+
+  .tableau-cartes td.actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .tableau-cartes td.actions::before {
+    content: none;
+  }
+
+  .tableau-troncons input:not([type='checkbox']) {
+    width: 7rem;
+  }
+
+  .deux-colonnes {
+    grid-template-columns: 1fr;
+  }
+
+  .formulaire-compte {
+    max-width: 100%;
+  }
+
+  .carte {
+    height: 280px !important;
+  }
 }

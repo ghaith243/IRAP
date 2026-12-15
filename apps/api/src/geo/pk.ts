@@ -81,3 +81,17 @@ export function decouper(trace: LigneGeoJSON, pkDebut: number, pkFin: number, pa
   }
   return morceaux;
 }
+
+/**
+ * Portion du tracé entre deux PK (le tracé d'un tronçon de route, US-104). Les distances se comptent
+ * depuis le PK de début de la route, comme pour decouper. null si le tracé n'atteint pas ces PK.
+ */
+export function trancher(trace: LigneGeoJSON, pkDebutRoute: number, pkDebut: number, pkFin: number): LigneGeoJSON | null {
+  const l = ligne(trace);
+  const total = length(l, KM);
+  const debut = Math.max(0, pkDebut - pkDebutRoute);
+  const fin = Math.min(total, pkFin - pkDebutRoute);
+  if (fin - debut < 1e-6) return null;
+  const tranche = lineSliceAlong(l, debut, fin, KM);
+  return { type: 'LineString', coordinates: tranche.geometry.coordinates as [number, number][] };
+}

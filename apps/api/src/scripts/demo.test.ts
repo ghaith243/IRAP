@@ -1,4 +1,4 @@
-import { CODES_ATTRIBUTS, PARAMETRES_DEFAUT } from '@irap/shared';
+import { CODES_ATTRIBUTS, PARAMETRES_DEFAUT, verifierTroncons } from '@irap/shared';
 import { describe, expect, it } from 'vitest';
 import { longueurKm } from '../geo/pk';
 import { Campaign, Parametre, Route, Segment, User } from '../models';
@@ -18,11 +18,11 @@ describe('données de démonstration', () => {
     expect(demo.segments[0]!.attributs.map((a) => a.nom)).toEqual(CODES_ATTRIBUTS);
   });
 
-  it('a des tronçons contigus qui couvrent toute la route', () => {
-    const t = demo.route.troncons;
-    expect(t[0]!.pkDebut).toBe(demo.route.pkDebut);
-    expect(t.at(-1)!.pkFin).toBe(demo.route.pkFin);
-    for (let i = 1; i < t.length; i++) expect(t[i]!.pkDebut).toBe(t[i - 1]!.pkFin);
+  it('a un tronçon unique de 90 km/h qui couvre toute la route, sans piétons ni cyclistes attendus', () => {
+    expect(demo.route.troncons).toEqual([
+      { pkDebut: demo.route.pkDebut, pkFin: demo.route.pkFin, vitesseLimite: 90, pietonsAttendus: false, cyclistesAttendus: false },
+    ]);
+    expect(verifierTroncons(demo.route.pkDebut, demo.route.pkFin, demo.route.troncons)).toEqual([]);
   });
 
   it('reprend tous les paramètres par défaut', () => {

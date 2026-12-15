@@ -20,7 +20,7 @@ export function definirSurNonConnecte(action: (() => void) | null): void {
 }
 
 interface Options {
-  methode?: 'GET' | 'POST' | 'PATCH';
+  methode?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   corps?: unknown;
 }
 

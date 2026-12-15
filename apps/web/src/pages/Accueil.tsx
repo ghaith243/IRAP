@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
+import type { RouteResume } from '@irap/shared';
 import { Link } from 'react-router-dom';
 import { appelApi } from '../api';
-import { useAuth } from '../auth/contexte';
 
 interface Sante {
   api: string;
@@ -10,14 +10,7 @@ interface Sante {
   version: string;
 }
 
-interface RouteResume {
-  _id: string;
-  nom: string;
-  classe: string;
-  pkDebut: number;
-  pkFin: number;
-  demo?: boolean;
-}
+
 
 function Pastille({ etat }: { etat: string | undefined }) {
   const ok = etat === 'ok';
@@ -25,9 +18,6 @@ function Pastille({ etat }: { etat: string | undefined }) {
 }
 
 export function Accueil() {
-  // La liste des routes est réservée aux administrateurs (GET /routes) : les autres rôles ne la demandent pas.
-  const { utilisateur } = useAuth();
-  const voitLesRoutes = utilisateur?.roles.includes('administrateur') ?? false;
   const [sante, setSante] = useState<Sante | null>(null);
   const [erreurApi, setErreurApi] = useState<string | null>(null);
   const [routes, setRoutes] = useState<RouteResume[] | null>(null);
@@ -37,16 +27,14 @@ export function Accueil() {
     appelApi<Sante>('/health')
       .then((s) => actif && setSante(s))
       .catch((e: Error) => actif && setErreurApi(e.message));
-    // Une réponse 401 ici renvoie vers /connexion (voir FournisseurAuth).
-    if (voitLesRoutes) {
-      appelApi<RouteResume[]>('/routes')
-        .then((liste) => actif && setRoutes(liste))
-        .catch(() => actif && setRoutes([]));
-    }
+    // Une réponse 401 ici renvoie vers /connexion (voir FournisseurAuth). La lecture des routes est ouverte à tous les rôles.
+    appelApi<RouteResume[]>('/routes')
+      .then((liste) => actif && setRoutes(liste))
+      .catch(() => actif && setRoutes([]));
     return () => {
       actif = false;
     };
-  }, [voitLesRoutes]);
+  }, []);
 
   return (
     <section>
@@ -83,8 +71,8 @@ export function Accueil() {
         </table>
       )}
 
-      {voitLesRoutes && <h2>Routes en base</h2>}
-      {voitLesRoutes && routes === null && <p>Chargement…</p>}
+      <h2>Routes en base</h2>
+      {routes === null && <p>Chargement…</p>}
       {routes?.length === 0 && (
         <p className="discret">
           Aucune route. Remplissez la base avec <code>npm run seed</code>.
@@ -93,7 +81,7 @@ export function Accueil() {
       {routes && routes.length > 0 && (
         <ul>
           {routes.map((r) => (
-            <li key={r._id}>
+            <li key={r.id}>
               {r.nom} ({r.classe}), PK {r.pkDebut} à {r.pkFin}
               {r.demo && <span className="discret"> · tracé de démonstration</span>}
             </li>

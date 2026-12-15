@@ -41,7 +41,8 @@ Cacher un lien du menu ne protège rien : l'API refuse (403) et la page aussi.
 | `GET /health` | public (sert aux sondes Docker) |
 | `POST /auth/login`, `POST /auth/logout` | public |
 | `GET /auth/me`, `PATCH /auth/mot-de-passe` | tout utilisateur connecté |
-| `GET /routes` | administrateur |
+| `GET /routes`, `GET /routes/:id` | tout utilisateur connecté (lecture) |
+| `POST /routes`, `PATCH /routes/:id`, `DELETE /routes/:id`, `PUT /routes/:id/troncons` | administrateur (écriture) |
 | `GET /users`, `POST /users`, `PATCH /users/:id` | administrateur |
 
 | Écran | Rôles |
@@ -49,6 +50,7 @@ Cacher un lien du menu ne protège rien : l'API refuse (403) et la page aussi.
 | `/` (accueil) | tout utilisateur connecté |
 | `/mot-de-passe` | tout utilisateur connecté |
 | `/admin/comptes` | administrateur |
+| `/admin/routes`, `/admin/routes/nouvelle`, `/admin/routes/:id` | administrateur |
 | `/test-pwa` | public (page de test de la caméra et du GPS sur téléphone, TS-03) |
 
 Page d'arrivée après la connexion (`pageAccueilPour`, dans `menu.ts`) : administrateur → `/admin/comptes` ; collecteur seul → `/collecte` quand cet écran existera, sinon `/` ; les autres → `/`. Si le mot de passe est temporaire, c'est `/mot-de-passe` d'abord.

@@ -11,7 +11,7 @@
  *
  * Chaque story qui ajoute une route ajoute sa ligne ici (voir CONTRIBUTING.md).
  */
-import type { Role } from '@irap/shared';
+import { longueurTraceKm, type Role } from '@irap/shared';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -24,12 +24,14 @@ import { listerRoutes } from './test/liste-routes';
 type Acces = 'public' | 'connecte' | readonly Role[];
 
 interface Contexte {
-  /** Identifiant d'un compte existant, pour les chemins en /:id. */
+  /** Identifiant d'un compte existant, pour les chemins en /users/:id. */
   idCompte: string;
+  /** Identifiant d'une route existante (sans campagne, de PK 0 à 1), pour les chemins en /routes/:id. */
+  idRoute: string;
 }
 
 interface LigneAcces {
-  methode: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  methode: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   /** Chemin tel qu'enregistré dans Express (paramètres en :nom), sans /api/v1. */
   chemin: string;
   acces: Acces;
@@ -42,6 +44,10 @@ interface LigneAcces {
 
 const ADMIN: readonly Role[] = ['administrateur'];
 let compteurEmail = 0;
+let compteurRoute = 0;
+/** Un tracé d'environ 1 km vers le nord, cohérent avec des PK de 0 à sa longueur. */
+const TRACE = { type: 'LineString' as const, coordinates: [[10.5, 33.3], [10.5, 33.308993]] as [number, number][] };
+const LONGUEUR_TRACE_KM = Math.round(longueurTraceKm(TRACE.coordinates) * 1000) / 1000;
 
 /** À COMPLÉTER à chaque nouvelle route de l'API. */
 const ACCES: LigneAcces[] = [
@@ -55,7 +61,25 @@ const ACCES: LigneAcces[] = [
     acces: 'connecte',
     corps: () => ({ ancien: MOT_DE_PASSE, nouveau: 'un-nouveau-mot-de-passe' }),
   },
-  { methode: 'GET', chemin: '/routes', acces: ADMIN },
+  // Routes (US-103) et tronçons (US-104) : lecture pour tout utilisateur connecté, écriture pour l'administrateur.
+  { methode: 'GET', chemin: '/routes', acces: 'connecte' },
+  { methode: 'GET', chemin: '/routes/:id', acces: 'connecte', appel: (c) => `/routes/${c.idRoute}` },
+  {
+    methode: 'POST',
+    chemin: '/routes',
+    acces: ADMIN,
+    corps: () => ({ nom: `Route ${++compteurRoute}`, classe: 'RN', pkDebut: 0, pkFin: LONGUEUR_TRACE_KM, trace: TRACE }),
+    succes: 201,
+  },
+  { methode: 'PATCH', chemin: '/routes/:id', acces: ADMIN, appel: (c) => `/routes/${c.idRoute}`, corps: () => ({ nom: 'Route renommée' }) },
+  { methode: 'DELETE', chemin: '/routes/:id', acces: ADMIN, appel: (c) => `/routes/${c.idRoute}`, succes: 204 },
+  {
+    methode: 'PUT',
+    chemin: '/routes/:id/troncons',
+    acces: ADMIN,
+    appel: (c) => `/routes/${c.idRoute}/troncons`,
+    corps: () => ({ troncons: [{ pkDebut: 0, pkFin: 1, vitesseLimite: 90 }] }),
+  },
   { methode: 'GET', chemin: '/users', acces: ADMIN },
   {
     methode: 'POST',
@@ -82,7 +106,7 @@ const cle = (methode: string, chemin: string) => `${methode} ${chemin}`;
 const rolesAutorises = (a: Acces): readonly Role[] => (a === 'public' || a === 'connecte' ? TOUS_LES_ROLES : a);
 const appeler = (app: ReturnType<typeof nouvelleApp>, l: LigneAcces, c: Contexte, cookie?: string) => {
   const chemin = `/api/v1${l.appel ? l.appel(c) : l.chemin}`;
-  let r = request(app)[l.methode.toLowerCase() as 'get' | 'post' | 'patch' | 'delete'](chemin);
+  let r = request(app)[l.methode.toLowerCase() as 'get' | 'post' | 'put' | 'patch' | 'delete'](chemin);
   if (cookie) r = r.set('Cookie', cookie);
   return l.corps ? r.send(l.corps(c) as object) : r;
 };
@@ -105,9 +129,9 @@ describe.each(ACCES)('$methode $chemin', (ligne) => {
   const nom = ligne.acces === 'public' ? 'public' : ligne.acces === 'connecte' ? 'tout utilisateur connecté' : ligne.acces.join(' ou ');
 
   async function contexte(): Promise<Contexte> {
-    await Route.create({ nom: 'RN-acces', classe: 'RN', pkDebut: 0, pkFin: 1, trace: { type: 'LineString', coordinates: [[10.5, 33.3], [10.6, 33.4]] } });
+    const route = await Route.create({ nom: 'RN-acces', classe: 'RN', pkDebut: 0, pkFin: 1, trace: TRACE });
     const cible = await creerCompte(['consultant']);
-    return { idCompte: String(cible._id) };
+    return { idCompte: String(cible._id), idRoute: String(route._id) };
   }
 
   if (ligne.acces !== 'public') {
@@ -182,7 +206,7 @@ describe('les rôles se cumulent, mais l’administrateur n’a pas les droits d
     const reservees = ACCES.filter((l) => l.acces !== 'public' && l.acces !== 'connecte' && !l.acces.includes('administrateur'));
     const app = nouvelleApp();
     const { cookie } = await connecterAvec(app, ['administrateur']);
-    const c: Contexte = { idCompte: String((await creerCompte(['consultant']))._id) };
+    const c: Contexte = { idCompte: String((await creerCompte(['consultant']))._id), idRoute: String(new mongoose.Types.ObjectId()) };
     for (const l of reservees) expect((await appeler(app, l, c, cookie)).status, cle(l.methode, l.chemin)).toBe(403);
   });
 

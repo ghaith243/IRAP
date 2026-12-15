@@ -52,3 +52,18 @@ export function ecartLongueur(longueurTraceKm: number, pkDebut: number, pkFin: n
   const attendu = pkFin - pkDebut;
   return Math.abs(longueurTraceKm - attendu) / attendu;
 }
+
+/** Feature GeoJSON d'une route, prête à être exportée (puis réimportée avec --fichier). */
+export function versFeature(route: { nom: string; classe: string; pkDebut: number; pkFin: number; trace: LigneGeoJSON }, longueurTraceKm: number) {
+  return {
+    type: 'Feature' as const,
+    properties: {
+      nom: route.nom,
+      classe: route.classe,
+      pkDebut: route.pkDebut,
+      pkFin: route.pkFin,
+      longueurKm: Math.round(longueurTraceKm * 1000) / 1000,
+    },
+    geometry: { type: 'LineString' as const, coordinates: route.trace.coordinates },
+  };
+}

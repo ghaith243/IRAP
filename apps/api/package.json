@@ -9,7 +9,9 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "seed": "tsx src/scripts/seed.ts",
-    "import-trace": "tsx src/scripts/import-trace.ts"
+    "import-trace": "tsx src/scripts/import-trace.ts",
+    "export-trace": "tsx src/scripts/export-trace.ts",
+    "verifier-trace": "tsx src/scripts/verifier-trace.ts"
   },
   "dependencies": {
     "@irap/shared": "*",

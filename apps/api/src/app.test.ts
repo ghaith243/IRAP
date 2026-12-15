@@ -1,9 +1,11 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app';
+import { lireConfigAuth } from './auth/configuration';
 
 // Ces tests tournent sans MongoDB ni service IA : on vérifie que l'API le dit clairement.
-const app = createApp({ verifierIA: async () => 'indisponible' });
+const auth = lireConfigAuth({ JWT_SECRET: 'secret-de-test-assez-long-pour-etre-accepte-123' });
+const app = createApp(auth, { verifierIA: async () => 'indisponible' });
 
 describe('API', () => {
   it('GET /api/v1/health répond même sans base ni IA', async () => {

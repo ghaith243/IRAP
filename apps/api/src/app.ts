@@ -1,6 +1,10 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
+import type { ConfigAuth } from './auth/configuration';
+import { exigerConnexion } from './auth/middleware';
+import { routesAuth } from './auth/routes';
 import { config } from './config';
 import { baseConnectee } from './db';
+import { repondreErreur } from './erreurs';
 import { Route } from './models';
 
 type Etat = 'ok' | 'indisponible';
@@ -22,14 +26,17 @@ async function verifierIA(): Promise<Etat> {
 /** Refuse la requête avec 503 tant que MongoDB n'est pas joignable. */
 function exigerBase(_req: Request, res: Response, next: NextFunction) {
   if (!baseConnectee()) {
-    res.status(503).json({ code: 'base_indisponible', message: 'MongoDB est injoignable', details: null });
+    repondreErreur(res, 503, 'base_indisponible', 'MongoDB est injoignable');
     return;
   }
   next();
 }
 
-export function createApp(deps: Dependances = { verifierIA }) {
+export function createApp(auth: ConfigAuth, deps: Dependances = { verifierIA }) {
   const app = express();
+  // Derrière nginx (réseau Docker), l'adresse du client est dans X-Forwarded-For : on ne fait confiance à cet
+  // en-tête que s'il vient d'un réseau local ou privé. Un client qui joint l'API directement ne peut pas le falsifier.
+  app.set('trust proxy', 'loopback, linklocal, uniquelocal');
   app.use(express.json({ limit: '1mb' }));
 
   const api = express.Router();
@@ -43,7 +50,9 @@ export function createApp(deps: Dependances = { verifierIA }) {
     });
   });
 
-  api.get('/routes', exigerBase, async (_req, res) => {
+  api.use('/auth', exigerBase, routesAuth(auth));
+
+  api.get('/routes', exigerBase, exigerConnexion(auth), async (_req, res) => {
     const routes = await Route.find().sort({ nom: 1 }).lean();
     res.json(routes);
   });
@@ -51,12 +60,15 @@ export function createApp(deps: Dependances = { verifierIA }) {
   app.use('/api/v1', api);
 
   app.use((_req, res) => {
-    res.status(404).json({ code: 'introuvable', message: 'Route inconnue', details: null });
+    repondreErreur(res, 404, 'introuvable', 'Route inconnue');
   });
 
-  app.use((erreur: Error, _req: Request, res: Response, _next: NextFunction) => {
+  app.use((erreur: Error & { type?: string }, _req: Request, res: Response, _next: NextFunction) => {
+    // JSON mal formé ou trop gros : la faute est du côté du client.
+    if (erreur.type === 'entity.parse.failed') return repondreErreur(res, 400, 'requete_invalide', 'Le corps de la requête n’est pas du JSON valide');
+    if (erreur.type === 'entity.too.large') return repondreErreur(res, 413, 'requete_trop_grande', 'Le corps de la requête est trop gros');
     console.error(erreur);
-    res.status(500).json({ code: 'erreur_interne', message: erreur.message, details: null });
+    repondreErreur(res, 500, 'erreur_interne', erreur.message);
   });
 
   return app;

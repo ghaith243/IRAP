@@ -32,6 +32,9 @@ services:
       PHOTOS_DIR: /data/photos
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@irap.local}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      JWT_SECRET: ${JWT_SECRET:?Définissez JWT_SECRET dans .env (voir .env.example)}
+      JWT_DUREE: ${JWT_DUREE:-12h}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
     ports:
       - "3000:3000"
     volumes:

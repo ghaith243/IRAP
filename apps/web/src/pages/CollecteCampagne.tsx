@@ -165,8 +165,9 @@ export function CollecteCampagne() {
   }, []);
 
   const precisionMaxM = detail?.precisionMaxM ?? 20;
-  const brancheAuto = simulation || batterie.disponible;
-  const branche = simulation ? true : brancheAuto ? batterie.branche === true : brancheCochee;
+  // Détecté en charge : coché d'office. Sinon (non branché, ou détection impossible) : case à cocher à la main.
+  const brancheDetectee = simulation || (batterie.disponible && batterie.branche === true);
+  const branche = brancheDetectee || brancheCochee;
   const precisionOk = gpsPrecis(position?.precisionM ?? null, precisionMaxM);
   const pret = toutEstPret({ fixe, precisionM: position?.precisionM ?? null, precisionMaxM, branche });
 
@@ -316,11 +317,13 @@ export function CollecteCampagne() {
                 <input
                   type="checkbox"
                   checked={branche}
-                  disabled={brancheAuto}
+                  disabled={brancheDetectee}
                   onChange={(e) => setBrancheCochee(e.target.checked)}
                 />
                 Téléphone branché{' '}
-                {brancheAuto && <span className="discret">(détecté automatiquement)</span>}
+                <span className="discret">
+                  {brancheDetectee ? '(détecté automatiquement)' : '(non détecté : cochez si le téléphone est branché)'}
+                </span>
               </label>
             </li>
           </ul>

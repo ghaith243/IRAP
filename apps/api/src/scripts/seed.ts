@@ -1,0 +1,69 @@
+/**
+ * Remplit la base avec les données de démonstration (TS-02).
+ * Lancement : npm run seed   (MongoDB doit tourner, voir README)
+ * Le script peut être relancé : il met à jour au lieu de dupliquer,
+ * et ne touche pas aux paramètres déjà modifiés par l'administrateur.
+ */
+import bcrypt from 'bcryptjs';
+import mongoose from 'mongoose';
+import { config } from '../config';
+import { Campaign, Parametre, Route, Segment, User } from '../models';
+import { construireDemo } from './demo';
+
+async function main() {
+  const motDePasse = config.seedAdminPassword;
+  if (!motDePasse || motDePasse === 'remplacez-moi' || motDePasse.length < 8) {
+    throw new Error(
+      'Choisissez un mot de passe d’au moins 8 caractères dans SEED_ADMIN_PASSWORD (fichier .env).',
+    );
+  }
+
+  await mongoose.connect(config.mongoUrl, { serverSelectionTimeoutMS: 5000 });
+  const demo = construireDemo(config.seedAdminEmail);
+  const hache = await bcrypt.hash(motDePasse, 10);
+
+  for (const u of demo.utilisateurs) {
+    await User.updateOne(
+      { email: u.email },
+      { $set: { nom: u.nom, roles: u.roles, actif: true, motDePasseHache: hache } },
+      { upsert: true, runValidators: true },
+    );
+  }
+
+  const route = await Route.findOneAndUpdate({ nom: demo.route.nom }, { $set: demo.route }, {
+    upsert: true,
+    new: true,
+    runValidators: true,
+  });
+
+  let parametresCrees = 0;
+  for (const p of demo.parametres) {
+    const r = await Parametre.updateOne({ cle: p.cle }, { $setOnInsert: { valeur: p.valeur } }, { upsert: true });
+    parametresCrees += r.upsertedCount;
+  }
+
+  const collecteur = await User.findOne({ email: 'collecteur@irap.local' });
+  if (!collecteur) throw new Error('Collecteur de démo introuvable');
+
+  const campagne =
+    (await Campaign.findOne({ route: route._id, vehicule: demo.campagne.vehicule })) ??
+    (await Campaign.create({ ...demo.campagne, route: route._id, collecteur: collecteur._id }));
+
+  await Segment.deleteMany({ campagne: campagne._id });
+  await Segment.insertMany(demo.segments.map((s) => ({ ...s, campagne: campagne._id })));
+
+  console.log('Base remplie :');
+  console.log(`  ${demo.utilisateurs.length} comptes (mot de passe : celui de SEED_ADMIN_PASSWORD)`);
+  for (const u of demo.utilisateurs) console.log(`    - ${u.email} (${u.roles.join(', ')})`);
+  console.log(`  route « ${route.nom} », PK ${route.pkDebut} à ${route.pkFin}, ${route.troncons.length} tronçons`);
+  console.log(`  ${parametresCrees} paramètres créés (${demo.parametres.length - parametresCrees} déjà présents, conservés)`);
+  console.log(`  1 campagne de démo et ${demo.segments.length} segments de 100 m`);
+  console.log('Attention : le tracé de la route de démo est approximatif.');
+}
+
+main()
+  .catch((erreur) => {
+    console.error(`Échec du remplissage : ${(erreur as Error).message}`);
+    process.exitCode = 1;
+  })
+  .finally(() => mongoose.disconnect());

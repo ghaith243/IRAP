@@ -1,0 +1,181 @@
+# iRAP Médenine
+
+Plateforme d'évaluation de la sécurité des routes (méthode iRAP), appliquée au gouvernorat de Médenine.
+Projet RSE · ISAMM × ONSR.
+
+Une PWA prend une photo de la route tous les 100 m. Une IA propose les 8 attributs de chaque segment et un valideur les contrôle.
+La plateforme calcule ensuite les étoiles et cartographie le risque à partir des accidents.
+
+Ce dépôt contient la **base du sprint 0** :
+
+| Story | Contenu | Où |
+| --- | --- | --- |
+| TS-01 | Dépôt unique, Docker Compose, lint, tests, CI GitHub Actions | racine, `.github/` |
+| TS-02 | Modèle de données (10 collections MongoDB) et jeu de démonstration | `apps/api/src/models`, `npm run seed` |
+| TS-03 | Page de test de la collecte sur téléphone (caméra, GPS, écran allumé, photo tous les X m) | `apps/web`, page « Test PWA » |
+| TS-04 | Tracé des routes depuis OpenStreetMap, conversion position ↔ PK, découpage en segments | `apps/api/src/geo`, `npm run import-trace` |
+| TS-05 | Service IA simulé avec le contrat du vrai modèle | `services/ia` |
+| IA-205 | Extraction des images d'entraînement depuis les vidéos de trajets | `ml/extraire_images.py` |
+
+## Prérequis (Windows)
+
+- **Node.js 20 ou plus** : `node -v`
+- **Docker Desktop** démarré (icône de la baleine dans la barre des tâches) : `docker -v`
+- **Python 3.11 ou plus** : `py --version`
+- **Git** et un compte GitHub
+- Conseillé : Visual Studio Code
+
+Placez le projet dans un dossier court et hors de OneDrive, par exemple `C:\dev\irap-medenine`.
+
+## 1. Installer le projet
+
+Dans PowerShell, depuis le dossier du projet :
+
+```powershell
+Copy-Item .env.example .env
+notepad .env          # changez SEED_ADMIN_PASSWORD (8 caractères minimum)
+npm install
+```
+
+Le fichier `.env` contient vos réglages et secrets locaux. Il n'est jamais envoyé sur GitHub.
+
+## 2. Tout lancer avec Docker
+
+```powershell
+docker compose up --build
+```
+
+La première fois, comptez quelques minutes. Ensuite :
+
+- application web : http://localhost:8080
+- API : http://localhost:3000/api/v1/health
+- service IA (documentation interactive) : http://localhost:8000/docs
+
+Dans un second terminal, remplissez la base avec les données de démonstration :
+
+```powershell
+docker compose exec api npm run seed
+```
+
+Rechargez http://localhost:8080 : les trois services doivent être « ok » et la route « RN1 (démo) » apparaît.
+Pour tout arrêter : `Ctrl+C`, puis `docker compose down`. Ajoutez `-v` pour effacer aussi la base.
+
+## 3. Développer, avec rechargement à chaud
+
+En développement, seuls MongoDB et l'IA tournent dans Docker. L'API et le web tournent sur votre machine :
+
+```powershell
+docker compose stop api web     # si la version Docker complète tournait
+docker compose up -d mongo ia
+npm run seed                    # une fois, ou après avoir vidé la base
+npm run dev
+```
+
+- web : http://localhost:5173 (les appels `/api` sont relayés vers l'API)
+- API : http://localhost:3000/api/v1/health
+
+Toute modification du code recharge automatiquement le web et l'API.
+
+## 4. Vérifier avant chaque pull request
+
+```powershell
+npm run lint
+npm run typecheck
+npm test
+```
+
+Pour le service IA et les scripts Python, créez une fois un environnement virtuel :
+
+```powershell
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r services/ia/requirements-dev.txt -r ml/requirements.txt
+pytest services/ia
+pytest ml/tests
+```
+
+Si PowerShell refuse `Activate.ps1`, lancez une fois `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+La même vérification tourne automatiquement sur GitHub à chaque pull request (`.github/workflows/ci.yml`).
+
+## 5. Tester la collecte sur un vrai téléphone (TS-03)
+
+Le navigateur du téléphone n'autorise la caméra et le GPS qu'en **HTTPS**. Un tunnel donne une adresse HTTPS à votre serveur local :
+
+```powershell
+winget install --id Cloudflare.cloudflared
+npm run dev                                          # dans un premier terminal
+cloudflared tunnel --url http://localhost:5173       # dans un second terminal
+```
+
+Le tunnel affiche une adresse `https://xxxx.trycloudflare.com`. Sur le téléphone :
+
+1. Ouvrez cette adresse, puis installez l'application. Sur Android (Chrome) : menu ⋮ → **Installer l'application**. Sur iPhone (Safari) : **Partager** → **Sur l'écran d'accueil**.
+2. Ouvrez l'application depuis son icône et allez sur **Test PWA**.
+3. À pied, réglez 10 m. En voiture, téléphone fixé et tenu par un passager, gardez 100 m. Démarrez et autorisez la caméra et la position.
+4. Laissez tourner 30 minutes, puis appuyez sur **Copier le rapport** et collez-le dans le compte rendu de TS-03.
+
+Faites le test sur au moins un Android et un iPhone. L'adresse du tunnel change à chaque lancement : réinstallez l'application à chaque fois.
+
+## 6. Importer le vrai tracé d'une route (TS-04)
+
+La route de démonstration a un tracé **approximatif**. Pour une vraie route, relevez le point de départ et le point d'arrivée sur Google Maps : un clic droit sur la carte affiche les coordonnées et les copie.
+Prenez les PK dans le rapport de l'ONSR.
+
+```powershell
+npm run import-trace -- --route RN1 --classe RN --pk-debut 0 --pk-fin 25 --depart "33.3549,10.5055" --arrivee "33.5200,10.3600"
+```
+
+Les coordonnées ci-dessus ne sont qu'un exemple de format : mettez les vôtres.
+Le tracé est calculé sur OpenStreetMap par le serveur public OSRM, qui prend le chemin le plus rapide.
+S'il s'écarte de la route voulue, ajoutez des points de passage avec `--via "lat,lon"`, autant que nécessaire.
+
+Si vous avez déjà le tracé dans un fichier GeoJSON (par exemple dessiné sur https://geojson.io) :
+
+```powershell
+npm run import-trace -- --route RN19 --classe RN --pk-debut 0 --pk-fin 18 --fichier data/rn19.geojson
+```
+
+Le script signale un tracé dont la longueur s'écarte de plus de 2 % des PK déclarés.
+
+## 7. Préparer les images d'entraînement (IA-202, IA-205)
+
+1. **Filmez** vos trajets de jour, en 1080p, en mode paysage, téléphone fixé au pare-brise ou tenu par un passager. Jamais par le conducteur.
+2. Nommez chaque vidéo par trajet, par exemple `rn1_aller_2026-12-20_matin.mp4`, et rangez-les dans `data/videos` (dossier ignoré par Git).
+3. **Extrayez** une image par seconde, sans les images floues ni les quasi-doublons :
+
+```powershell
+.venv\Scripts\Activate.ps1
+py ml/extraire_images.py --entree data/videos --sortie data/images
+```
+
+Le script écrit les images et `data/images/manifeste.csv` (fichier, trajet, instant, netteté).
+S'il écarte trop ou trop peu d'images, ajustez `--seuil-nettete` (défaut 60) et `--seuil-doublon` (défaut 4).
+
+## Structure du dépôt
+
+```
+irap-medenine/
+├── apps/
+│   ├── web/          React + Vite + PWA : application web et test de collecte mobile
+│   └── api/          Node.js + Express + Mongoose + Turf.js
+├── services/
+│   └── ia/           FastAPI : /health, /predict (simulé au sprint 0)
+├── packages/
+│   └── shared/       codes des 8 attributs, valeurs du domaine, paramètres initiaux
+├── ml/               extraction d'images, plus tard entraînement et évaluation
+├── docs/             conception et liens utiles
+├── data/             photos, vidéos et images (jamais versionnées)
+└── docker-compose.yml
+```
+
+## Problèmes fréquents sous Windows
+
+- **`docker` ne répond pas** : démarrez Docker Desktop et attendez l'icône verte. Docker Desktop a besoin de WSL 2 (`wsl --install`, puis redémarrage).
+- **Port déjà utilisé** (3000, 5173, 8000, 8080 ou 27017) : `netstat -ano | findstr :3000` donne le PID du programme à fermer.
+- **L'API affiche « MongoDB injoignable »** : lancez `docker compose up -d mongo` ; l'API réessaie toute seule toutes les 5 s.
+- **`npm run seed` échoue sur le mot de passe** : choisissez `SEED_ADMIN_PASSWORD` dans `.env` (8 caractères minimum).
+- **Le téléphone affiche encore l'ancienne version** : la PWA garde ses fichiers en cache. Fermez-la complètement et rouvrez-la.
+
+## Documents du projet
+
+Cahier des charges, product backlog et conception : voir `docs/README.md`. Règles de travail en équipe : `CONTRIBUTING.md`.

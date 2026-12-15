@@ -1,0 +1,227 @@
+:root {
+  --bleu: #12406b;
+  --bleu-clair: #e6eef6;
+  --encre: #1c2430;
+  --discret: #5b6573;
+  --ok: #1f7a3a;
+  --ko: #b3261e;
+  --bord: #d5dbe2;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--encre);
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #fff;
+}
+
+.entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+  background: var(--bleu);
+  color: #fff;
+}
+
+.marque {
+  font-weight: 700;
+}
+
+.entete nav {
+  display: flex;
+  gap: 1rem;
+}
+
+.entete a {
+  color: #fff;
+  text-decoration: none;
+  opacity: 0.8;
+}
+
+.entete a.active {
+  opacity: 1;
+  text-decoration: underline;
+}
+
+.contenu {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+h1 {
+  font-size: 1.5rem;
+  margin: 0.5rem 0;
+}
+
+h2 {
+  font-size: 1.15rem;
+  margin-top: 1.75rem;
+}
+
+.discret {
+  color: var(--discret);
+}
+
+.alerte {
+  padding: 0.75rem;
+  border-left: 4px solid var(--ko);
+  background: #fdf0ef;
+}
+
+code {
+  background: var(--bleu-clair);
+  padding: 0.1rem 0.3rem;
+  border-radius: 4px;
+}
+
+table.etat td {
+  padding: 0.3rem 1rem 0.3rem 0;
+}
+
+.pastille {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  color: #fff;
+  background: var(--discret);
+}
+
+.pastille.ok {
+  background: var(--ok);
+}
+
+.pastille.ko {
+  background: var(--ko);
+}
+
+/* Page de test PWA */
+.environnement {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.environnement li {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--bord);
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+
+.environnement li.ok {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.environnement li.ko {
+  border-color: var(--ko);
+  color: var(--ko);
+}
+
+.video video {
+  width: 100%;
+  max-height: 45vh;
+  background: #000;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+.mesures {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.mesures div {
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem;
+  border: 1px solid var(--bord);
+  border-radius: 8px;
+}
+
+.mesures strong {
+  font-size: 1.5rem;
+}
+
+.mesures span {
+  font-size: 0.8rem;
+  color: var(--discret);
+}
+
+.boutons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+}
+
+.boutons label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.boutons input {
+  width: 5rem;
+  padding: 0.5rem;
+  font-size: 1rem;
+}
+
+button {
+  min-height: 48px;
+  padding: 0.6rem 1.2rem;
+  font-size: 1rem;
+  border: 1px solid var(--bord);
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+}
+
+button.principal {
+  background: var(--bleu);
+  border-color: var(--bleu);
+  color: #fff;
+}
+
+button.danger {
+  background: var(--ko);
+  border-color: var(--ko);
+  color: #fff;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.derniere img {
+  max-width: 100%;
+  border-radius: 8px;
+}
+
+.rapport {
+  width: 100%;
+  font-family: ui-monospace, monospace;
+  font-size: 0.8rem;
+}
+
+.journal {
+  padding-left: 1.25rem;
+  font-size: 0.85rem;
+  color: var(--discret);
+}

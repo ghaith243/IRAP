@@ -1,0 +1,34 @@
+{
+  "name": "irap-medenine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plateforme d'évaluation de la sécurité des routes (méthode iRAP) – gouvernorat de Médenine",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"npm run dev -w @irap/api\" \"npm run dev -w @irap/web\"",
+    "build": "npm run build -w @irap/web",
+    "lint": "eslint .",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "seed": "npm run seed -w @irap/api",
+    "import-trace": "npm run import-trace -w @irap/api --"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "concurrently": "^9.2.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^16.0.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.76.0",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

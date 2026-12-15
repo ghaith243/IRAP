@@ -1,0 +1,56 @@
+# Lance toute la plateforme : docker compose up --build
+#   web : http://localhost:8080   API : http://localhost:3000/api/v1/health   IA : http://localhost:8000/docs
+# En développement (rechargement à chaud), ne lancez que la base et l'IA :
+#   docker compose up -d mongo ia   puis   npm run dev
+
+services:
+  mongo:
+    image: mongo:7
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  ia:
+    build: ./services/ia
+    ports:
+      - "8000:8000"
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      PORT: 3000
+      MONGO_URL: mongodb://mongo:27017/irap
+      IA_URL: http://ia:8000
+      PHOTOS_DIR: /data/photos
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@irap.local}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+    ports:
+      - "3000:3000"
+    volumes:
+      - photos:/data/photos
+    depends_on:
+      mongo:
+        condition: service_healthy
+      ia:
+        condition: service_started
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
+volumes:
+  mongo-data:
+  photos:

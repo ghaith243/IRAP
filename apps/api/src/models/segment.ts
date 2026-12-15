@@ -1,0 +1,72 @@
+import { CATEGORIES_USAGERS, CODES_ATTRIBUTS, ORIGINES, estValeurAutorisee } from '@irap/shared';
+import { Schema, model, type InferSchemaType } from 'mongoose';
+import { ligneSchema } from './geojson';
+
+/** Valide une valeur d'attribut par rapport à la liste autorisée de son attribut (nom). */
+function valeurAutorisee(this: { nom?: string }, valeur: string | null | undefined): boolean {
+  if (valeur === null || valeur === undefined) return true;
+  return typeof this.nom === 'string' && estValeurAutorisee(this.nom, valeur);
+}
+
+/** Un des 8 attributs, intégré au segment (F2.2, F2.4). */
+const attributSchema = new Schema(
+  {
+    nom: { type: String, enum: [...CODES_ATTRIBUTS], required: true },
+    valeurIA: {
+      type: String,
+      default: null,
+      validate: { validator: valeurAutorisee, message: 'Valeur IA hors liste pour cet attribut' },
+    },
+    confiance: { type: Number, default: null, min: 0, max: 1 },
+    valeurFinale: {
+      type: String,
+      default: null,
+      validate: { validator: valeurAutorisee, message: 'Valeur finale hors liste pour cet attribut' },
+    },
+    origine: { type: String, enum: [...ORIGINES, null], default: null },
+    validePar: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    valideLe: { type: Date, default: null },
+  },
+  { _id: false },
+);
+
+/** Résultat du calcul pour une catégorie d'usagers (rempli au sprint 3, US-301). */
+const resultatSchema = new Schema(
+  {
+    statut: { type: String, enum: ['calcule', 'incomplet', 'non_applicable'], required: true },
+    srs: { type: Number, default: null },
+    etoiles: { type: Number, default: null, min: 1, max: 5 },
+    // Termes du SRS : sr, cf, ci (occupants, motocyclistes), pl (piétons), cl, cc (cyclistes).
+    termes: { type: Map, of: Number, default: undefined },
+    facteurDominant: { type: String, default: null },
+  },
+  { _id: false },
+);
+
+const segmentSchema = new Schema(
+  {
+    campagne: { type: Schema.Types.ObjectId, ref: 'Campaign', required: true },
+    numero: { type: Number, required: true, min: 0 },
+    pkDebut: { type: Number, required: true },
+    pkFin: { type: Number, required: true },
+    geometrie: { type: ligneSchema, required: true },
+    vitesseMoyenneKmh: { type: Number, default: null },
+    attributs: { type: [attributSchema], default: [] },
+    statut: { type: String, enum: ['a_valider', 'valide', 'rejete'], default: 'a_valider' },
+    resultats: {
+      type: new Schema(
+        Object.fromEntries(CATEGORIES_USAGERS.map((c) => [c, { type: resultatSchema, default: null }])),
+        { _id: false },
+      ),
+      default: null,
+    },
+    calculeLe: { type: Date, default: null },
+  },
+  { timestamps: true },
+);
+
+segmentSchema.index({ campagne: 1, numero: 1 }, { unique: true });
+segmentSchema.index({ geometrie: '2dsphere' });
+
+export type SegmentDoc = InferSchemaType<typeof segmentSchema>;
+export const Segment = model('Segment', segmentSchema, 'segments');

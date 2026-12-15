@@ -1,0 +1,23 @@
+# Dépendances et builds
+node_modules/
+dist/
+dev-dist/
+*.tsbuildinfo
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# Secrets : ne jamais versionner le vrai .env
+.env
+
+# Données : photos, vidéos, images extraites, exports (trop lourdes pour Git)
+data/*
+!data/.gitkeep
+
+# Éditeurs et systèmes
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,93 @@
+/**
+ * Importe le tracé d'une route depuis OpenStreetMap (via le serveur OSRM) ou depuis un fichier GeoJSON.
+ *
+ * Itinéraire calculé sur OpenStreetMap :
+ *   npm run import-trace -- --route RN1 --classe RN --pk-debut 0 --pk-fin 25 \
+ *     --depart 33.3549,10.5055 --arrivee 33.52,10.36 [--via 33.43,10.44]
+ *
+ * Fichier GeoJSON (une seule ligne, par exemple dessinée sur https://geojson.io) :
+ *   npm run import-trace -- --route RN19 --classe RN --pk-debut 0 --pk-fin 18 --fichier data/rn19.geojson
+ *
+ * Positions au format latitude,longitude (copiées depuis Google Maps ou OpenStreetMap).
+ * Vérifiez toujours le tracé obtenu : OSRM prend le chemin le plus rapide, ajoutez des --via si besoin.
+ */
+import { CLASSES_ROUTE, type ClasseRoute, type LigneGeoJSON } from '@irap/shared';
+import mongoose from 'mongoose';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { parseArgs } from 'node:util';
+import { RACINE, config } from '../config';
+import { longueurKm } from '../geo/pk';
+import { ecartLongueur, extraireLigne, lireLatLon, urlOsrm } from '../geo/trace';
+import { Route } from '../models';
+
+async function traceDepuisOsrm(depart: string, arrivee: string, vias: string[]): Promise<LigneGeoJSON> {
+  const points = [depart, ...vias, arrivee].map(lireLatLon);
+  const url = urlOsrm(points);
+  console.log(`Calcul de l'itinéraire sur OpenStreetMap (OSRM)…\n  ${url}`);
+  const reponse = await fetch(url, { headers: { 'User-Agent': 'irap-medenine (projet étudiant ISAMM)' } });
+  if (!reponse.ok) throw new Error(`OSRM a répondu ${reponse.status}`);
+  const donnees = (await reponse.json()) as { code: string; routes?: { geometry: unknown }[] };
+  if (donnees.code !== 'Ok' || !donnees.routes?.[0]) throw new Error(`OSRM : aucun itinéraire (${donnees.code})`);
+  return extraireLigne(donnees.routes[0].geometry);
+}
+
+async function main() {
+  const { values } = parseArgs({
+    options: {
+      route: { type: 'string' },
+      classe: { type: 'string', default: 'RN' },
+      'pk-debut': { type: 'string' },
+      'pk-fin': { type: 'string' },
+      depart: { type: 'string' },
+      arrivee: { type: 'string' },
+      via: { type: 'string', multiple: true, default: [] },
+      fichier: { type: 'string' },
+    },
+  });
+
+  if (!values.route) throw new Error('Indiquez --route (ex. --route RN1)');
+  if (!CLASSES_ROUTE.includes(values.classe as ClasseRoute)) throw new Error('--classe doit valoir RN, RR ou RL');
+
+  let trace: LigneGeoJSON;
+  if (values.fichier) {
+    const chemin = path.resolve(RACINE, values.fichier);
+    trace = extraireLigne(JSON.parse(await readFile(chemin, 'utf8')));
+  } else if (values.depart && values.arrivee) {
+    trace = await traceDepuisOsrm(values.depart, values.arrivee, values.via ?? []);
+  } else {
+    throw new Error('Indiquez soit --fichier, soit --depart et --arrivee');
+  }
+
+  const longueur = longueurKm(trace);
+  console.log(`Tracé obtenu : ${trace.coordinates.length} points, ${longueur.toFixed(2)} km`);
+
+  await mongoose.connect(config.mongoUrl, { serverSelectionTimeoutMS: 5000 });
+  const existante = await Route.findOne({ nom: values.route });
+  const pkDebut = values['pk-debut'] !== undefined ? Number(values['pk-debut']) : existante?.pkDebut ?? 0;
+  const pkFin =
+    values['pk-fin'] !== undefined ? Number(values['pk-fin']) : existante?.pkFin ?? Math.round(longueur * 1000) / 1000;
+
+  const ecart = ecartLongueur(longueur, pkDebut, pkFin);
+  if (ecart > 0.02) {
+    console.warn(
+      `Attention : le tracé fait ${longueur.toFixed(2)} km pour des PK de ${pkDebut} à ${pkFin} ` +
+        `(écart de ${(ecart * 100).toFixed(1)} %). Vérifiez le départ, l'arrivée et les points --via.`,
+    );
+  }
+
+  await Route.findOneAndUpdate(
+    { nom: values.route },
+    { $set: { nom: values.route, classe: values.classe, pkDebut, pkFin, trace } },
+    { upsert: true, new: true, runValidators: true },
+  );
+  console.log(`Route « ${values.route} » enregistrée (PK ${pkDebut} à ${pkFin}).`);
+  console.log('Contrôle conseillé : collez le tracé sur https://geojson.io pour le voir sur une carte.');
+}
+
+main()
+  .catch((erreur) => {
+    console.error(`Échec de l'import : ${(erreur as Error).message}`);
+    process.exitCode = 1;
+  })
+  .finally(() => mongoose.disconnect());

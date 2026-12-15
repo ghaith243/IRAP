@@ -6,7 +6,10 @@ import { RouteRole } from './auth/RouteRole';
 import { elementsVisibles } from './menu';
 import { Accueil } from './pages/Accueil';
 import { ChangerMotDePasse } from './pages/ChangerMotDePasse';
+import { Collecte } from './pages/Collecte';
+import { CollecteCampagne } from './pages/CollecteCampagne';
 import { Connexion } from './pages/Connexion';
+import { MesPhotos } from './pages/MesPhotos';
 import { TestPwa } from './pages/TestPwa';
 import { Comptes } from './pages/admin/Comptes';
 import { FicheRoute } from './pages/admin/FicheRoute';
@@ -91,6 +94,12 @@ export function App() {
               <Route path="/admin/routes" element={<PageRoutes />} />
               <Route path="/admin/routes/nouvelle" element={<NouvelleRoute />} />
               <Route path="/admin/routes/:id" element={<FicheRoute />} />
+            </Route>
+            {/* Collecte (US-106) : collecteur seulement. Un administrateur sans ce rôle reçoit « Accès refusé ». */}
+            <Route element={<RouteRole chemin="/collecte" />}>
+              <Route path="/collecte" element={<Collecte />} />
+              <Route path="/collecte/:id" element={<CollecteCampagne />} />
+              <Route path="/collecte/:id/photos" element={<MesPhotos />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

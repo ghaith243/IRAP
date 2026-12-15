@@ -44,6 +44,9 @@ Cacher un lien du menu ne protège rien : l'API refuse (403) et la page aussi.
 | `GET /routes`, `GET /routes/:id` | tout utilisateur connecté (lecture) |
 | `POST /routes`, `PATCH /routes/:id`, `DELETE /routes/:id`, `PUT /routes/:id/troncons` | administrateur (écriture) |
 | `GET /users`, `POST /users`, `PATCH /users/:id` | administrateur |
+| `GET /campaigns` | collecteur ou administrateur (voir ci-dessous) |
+| `GET /campaigns/:id` | collecteur ou administrateur (voir ci-dessous) |
+| `PATCH /campaigns/:id/statut` | collecteur seulement, sur ses propres campagnes |
 
 | Écran | Rôles |
 | --- | --- |
@@ -51,9 +54,18 @@ Cacher un lien du menu ne protège rien : l'API refuse (403) et la page aussi.
 | `/mot-de-passe` | tout utilisateur connecté |
 | `/admin/comptes` | administrateur |
 | `/admin/routes`, `/admin/routes/nouvelle`, `/admin/routes/:id` | administrateur |
+| `/collecte`, `/collecte/:id`, `/collecte/:id/photos` (« Mes photos ») | collecteur seulement |
 | `/test-pwa` | public (page de test de la caméra et du GPS sur téléphone, TS-03) |
 
-Page d'arrivée après la connexion (`pageAccueilPour`, dans `menu.ts`) : administrateur → `/admin/comptes` ; collecteur seul → `/collecte` quand cet écran existera, sinon `/` ; les autres → `/`. Si le mot de passe est temporaire, c'est `/mot-de-passe` d'abord.
+Page d'arrivée après la connexion (`pageAccueilPour`, dans `menu.ts`) : tout compte qui a le rôle collecteur → `/collecte` (même s'il est aussi administrateur) ; administrateur sans ce rôle → `/admin/comptes` ; les autres → `/`. Si le mot de passe est temporaire, c'est `/mot-de-passe` d'abord. Une page demandée avant la connexion garde la priorité.
+
+## Campagnes (US-106) : qui voit et change quoi
+
+L'administrateur **gère** les campagnes mais **ne collecte pas** : un administrateur sans le rôle `collecteur` n'a pas « Collecte » dans le menu, reçoit « Accès refusé » sur `/collecte` et un `403` sur `PATCH /campaigns/:id/statut`.
+
+- `GET /campaigns` : un collecteur reçoit **ses** campagnes `preparee` ou `en_cours` (la liste de l'écran de collecte) ; un administrateur sans le rôle collecteur reçoit **toutes** les campagnes, tous statuts (pour les gérer). Un compte qui cumule les deux rôles reçoit la liste de collecte : ses campagnes préparées ou en cours.
+- `GET /campaigns/:id` : un collecteur lit **les siennes** seulement (`404` sinon, pour ne pas révéler l'existence d'une campagne d'un autre) ; un administrateur les lit **toutes**.
+- `PATCH /campaigns/:id/statut` : collecteur seulement, sur **ses** campagnes (`404` sinon) : `preparee → en_cours`, `en_cours → terminee`. Les changements de statut par l'administrateur viendront avec US-105.
 
 ## Comptes : règles de l'API
 

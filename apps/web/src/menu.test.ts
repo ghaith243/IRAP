@@ -9,18 +9,22 @@ describe('elementsVisibles', () => {
     expect(chemins(null)).toEqual(['/test-pwa']);
   });
 
-  it('l’administrateur voit les comptes et les routes', () => {
+  it('l’administrateur voit les comptes et les routes, mais pas la collecte', () => {
     expect(chemins(['administrateur'])).toEqual(['/', '/admin/comptes', '/admin/routes', '/test-pwa']);
   });
 
-  it('les autres rôles ne voient pas les comptes, mais voient l’accueil', () => {
-    for (const role of ROLES.filter((r) => r !== 'administrateur')) {
+  it('le collecteur voit la collecte, mais ni les comptes ni les routes', () => {
+    expect(chemins(['collecteur'])).toEqual(['/', '/collecte', '/test-pwa']);
+  });
+
+  it('le valideur et le consultant ne voient que l’accueil', () => {
+    for (const role of ROLES.filter((r) => r !== 'administrateur' && r !== 'collecteur')) {
       expect(chemins([role])).toEqual(['/', '/test-pwa']);
     }
   });
 
   it('les rôles se cumulent : un seul rôle en commun suffit', () => {
-    expect(chemins(['collecteur', 'administrateur'])).toContain('/admin/comptes');
+    expect(chemins(['collecteur', 'administrateur'])).toEqual(['/', '/collecte', '/admin/comptes', '/admin/routes', '/test-pwa']);
   });
 
   it('n’affiche pas les écrans hors menu', () => {
@@ -36,6 +40,16 @@ describe('peutAcceder et rolesRequis', () => {
 
   it('les routes (écriture) sont réservées à l’administrateur', () => {
     expect(rolesRequis('/admin/routes')).toEqual(['administrateur']);
+  });
+
+  it('la collecte (écran, détail d’une campagne, « Mes photos ») est réservée au collecteur : un administrateur seul est refusé', () => {
+    expect(rolesRequis('/collecte')).toEqual(['collecteur']);
+    const collecte = ELEMENTS_MENU.find((e) => e.chemin === '/collecte')!;
+    expect(peutAcceder(collecte, ['collecteur'])).toBe(true);
+    expect(peutAcceder(collecte, ['collecteur', 'administrateur'])).toBe(true);
+    expect(peutAcceder(collecte, ['administrateur'])).toBe(false);
+    expect(peutAcceder(collecte, ['valideur', 'consultant'])).toBe(false);
+    expect(peutAcceder(collecte, null)).toBe(false);
   });
 
   it('les comptes sont réservés à l’administrateur', () => {
@@ -59,19 +73,20 @@ describe('peutAcceder et rolesRequis', () => {
 });
 
 describe('pageAccueilPour', () => {
-  it('administrateur → /admin/comptes, même avec d’autres rôles', () => {
-    expect(pageAccueilPour(['administrateur'])).toBe('/admin/comptes');
-    expect(pageAccueilPour(['collecteur', 'administrateur'])).toBe('/admin/comptes');
+  it('tout compte qui a le rôle collecteur → /collecte, même avec d’autres rôles (administrateur compris)', () => {
+    expect(pageAccueilPour(['collecteur'])).toBe('/collecte');
+    expect(pageAccueilPour(['collecteur', 'valideur'])).toBe('/collecte');
+    expect(pageAccueilPour(['collecteur', 'administrateur'])).toBe('/collecte');
   });
 
-  it('collecteur seul → l’accueil tant que /collecte n’existe pas', () => {
-    expect(pageAccueilPour(['collecteur'])).toBe('/');
+  it('administrateur sans le rôle collecteur → /admin/comptes', () => {
+    expect(pageAccueilPour(['administrateur'])).toBe('/admin/comptes');
+    expect(pageAccueilPour(['administrateur', 'valideur'])).toBe('/admin/comptes');
   });
 
   it('les autres → l’accueil', () => {
     expect(pageAccueilPour(['valideur'])).toBe('/');
     expect(pageAccueilPour(['consultant', 'valideur'])).toBe('/');
-    expect(pageAccueilPour(['collecteur', 'valideur'])).toBe('/');
     expect(pageAccueilPour([])).toBe('/');
   });
 });

@@ -15,7 +15,7 @@ import { longueurTraceKm, type Role } from '@irap/shared';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { Route } from './models';
+import { Campaign, Route } from './models';
 import { DELAI_DEMARRAGE_MS, arreterBaseDeTest, demarrerBaseDeTest, viderBase } from './test/base-memoire';
 import { MOT_DE_PASSE, TOUS_LES_ROLES, connecterAvec, creerCompte, nouvelleApp, ouvrirSession } from './test/aides';
 import { listerRoutes } from './test/liste-routes';
@@ -28,6 +28,8 @@ interface Contexte {
   idCompte: string;
   /** Identifiant d'une route existante (sans campagne, de PK 0 à 1), pour les chemins en /routes/:id. */
   idRoute: string;
+  /** Identifiant d'une campagne préparée, pour les chemins en /campaigns/:id (celle du compte connecté s'il est collecteur). */
+  idCampagne: string;
 }
 
 interface LigneAcces {
@@ -80,6 +82,16 @@ const ACCES: LigneAcces[] = [
     appel: (c) => `/routes/${c.idRoute}/troncons`,
     corps: () => ({ troncons: [{ pkDebut: 0, pkFin: 1, vitesseLimite: 90 }] }),
   },
+  // Campagnes (US-106) : le collecteur voit les siennes, l'administrateur toutes ; seul le collecteur change leur statut.
+  { methode: 'GET', chemin: '/campaigns', acces: ['collecteur', 'administrateur'] },
+  { methode: 'GET', chemin: '/campaigns/:id', acces: ['collecteur', 'administrateur'], appel: (c) => `/campaigns/${c.idCampagne}` },
+  {
+    methode: 'PATCH',
+    chemin: '/campaigns/:id/statut',
+    acces: ['collecteur'],
+    appel: (c) => `/campaigns/${c.idCampagne}/statut`,
+    corps: () => ({ statut: 'en_cours' }),
+  },
   { methode: 'GET', chemin: '/users', acces: ADMIN },
   {
     methode: 'POST',
@@ -128,10 +140,15 @@ describe('le tableau des accès couvre toutes les routes de l’API', () => {
 describe.each(ACCES)('$methode $chemin', (ligne) => {
   const nom = ligne.acces === 'public' ? 'public' : ligne.acces === 'connecte' ? 'tout utilisateur connecté' : ligne.acces.join(' ou ');
 
-  async function contexte(): Promise<Contexte> {
+  /** `connecte` : le compte qui fait l'appel ; s'il est collecteur, la campagne est la sienne. */
+  async function contexte(connecte?: { _id: mongoose.Types.ObjectId; roles: string[] }): Promise<Contexte> {
     const route = await Route.create({ nom: 'RN-acces', classe: 'RN', pkDebut: 0, pkFin: 1, trace: TRACE });
     const cible = await creerCompte(['consultant']);
-    return { idCompte: String(cible._id), idRoute: String(route._id) };
+    const idCollecteur = connecte?.roles.includes('collecteur') ? connecte._id : (await creerCompte(['collecteur']))._id;
+    // La campagne est sur une autre route : DELETE /routes/:id exige une route sans campagne.
+    const autreRoute = await Route.create({ nom: 'RN-acces-campagne', classe: 'RN', pkDebut: 0, pkFin: 1, trace: TRACE });
+    const campagne = await Campaign.create({ route: autreRoute._id, sens: 'aller', date: new Date('2026-11-21'), collecteur: idCollecteur });
+    return { idCompte: String(cible._id), idRoute: String(route._id), idCampagne: String(campagne._id) };
   }
 
   if (ligne.acces !== 'public') {
@@ -170,8 +187,8 @@ describe.each(ACCES)('$methode $chemin', (ligne) => {
     for (const role of rolesAutorises(ligne.acces)) {
       it(`succès (${ligne.succes ?? 200}) pour un compte qui n’a que le rôle ${role}`, async () => {
         const app = nouvelleApp();
-        const { cookie } = await connecterAvec(app, [role]);
-        const res = await appeler(app, ligne, await contexte(), cookie);
+        const { compte, cookie } = await connecterAvec(app, [role]);
+        const res = await appeler(app, ligne, await contexte(compte), cookie);
         expect(res.status).toBe(ligne.succes ?? 200);
       });
     }
@@ -206,7 +223,11 @@ describe('les rôles se cumulent, mais l’administrateur n’a pas les droits d
     const reservees = ACCES.filter((l) => l.acces !== 'public' && l.acces !== 'connecte' && !l.acces.includes('administrateur'));
     const app = nouvelleApp();
     const { cookie } = await connecterAvec(app, ['administrateur']);
-    const c: Contexte = { idCompte: String((await creerCompte(['consultant']))._id), idRoute: String(new mongoose.Types.ObjectId()) };
+    const c: Contexte = {
+      idCompte: String((await creerCompte(['consultant']))._id),
+      idRoute: String(new mongoose.Types.ObjectId()),
+      idCampagne: String(new mongoose.Types.ObjectId()),
+    };
     for (const l of reservees) expect((await appeler(app, l, c, cookie)).status, cle(l.methode, l.chemin)).toBe(403);
   });
 

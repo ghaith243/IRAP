@@ -183,6 +183,26 @@ py ml/extraire_images.py --entree data/videos --sortie data/images
 Le script écrit les images et `data/images/manifeste.csv` (fichier, trajet, instant, netteté).
 S'il écarte trop ou trop peu d'images, ajustez `--seuil-nettete` (défaut 60) et `--seuil-doublon` (défaut 4).
 
+## 8. Collecter une campagne (US-106, US-107, US-108)
+
+L'application du collecteur est à `/collecte` (rôle `collecteur` seulement : un administrateur sans ce rôle n'a pas « Collecte » dans le menu et reçoit « Accès refusé » ; pour qu'il collecte, on ajoute le rôle `collecteur` à son compte, voir `docs/acces.md`) : liste des campagnes, liste de contrôle avant le départ, écran de collecte en paysage, puis « Mes photos » (`/collecte/<id>/photos`).
+
+- Les photos sont prises sans appui depuis la caméra arrière (1280 px de large, JPEG qualité 0,8), tous les `pasPhotoKm` kilomètres.
+- Elles restent **sur le téléphone**, dans IndexedDB (base `irap-collecte`), avec leurs métadonnées (`MetadonneesPhoto`, dans `packages/shared`) et le statut « à envoyer ». Leur envoi au serveur sera US-109.
+- L'application demande `navigator.storage.persist()` au démarrage d'une collecte et affiche la place utilisée et restante.
+
+### Mode simulation (développement seulement)
+
+Pour essayer la collecte à son bureau, sans caméra ni GPS : ouvrir l'application lancée par `npm run dev` avec `?simulation=1`, par exemple `http://localhost:5173/collecte?simulation=1`.
+
+- **Faux GPS** : suit la trace de la route de la campagne à 50 km/h avec un peu de bruit (quelques mètres). Il ne se met en route qu'au clic sur « Démarrer la collecte ».
+- **Fausse caméra** : une image de test numérotée, photographiée comme la vraie.
+- Le téléphone est considéré comme branché. Un bandeau et le badge « SIMULATION » rappellent le mode.
+- Le mode est retenu pour l'onglet : `?simulation=0` le désactive. `?vitesse=80` change la vitesse simulée (en km/h, 50 par défaut ; à garder sur l'adresse de la page de la campagne).
+- Il n'existe **que** en développement (`import.meta.env.DEV`) : la version construite par `npm run build` ignore le paramètre, et le code de simulation n'y figure pas.
+
+Pour un essai de bout en bout : se connecter avec un compte collecteur (`collecteur@irap.local` pour la démo), ouvrir la campagne de démonstration avec `?simulation=1`, cocher « Téléphone fixé », démarrer, laisser rouler environ 1 km (une photo tous les 100 m), arrêter, puis ouvrir « Mes photos ». Une campagne passée à `en_cours` ou `terminee` par l'essai se remet à `preparee` dans la base avec mongosh.
+
 ## Structure du dépôt
 
 ```

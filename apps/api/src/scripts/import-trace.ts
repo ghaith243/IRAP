@@ -129,7 +129,7 @@ async function main() {
   await Route.findOneAndUpdate(
     { nom: values.route },
     { $set: { nom: values.route, classe: values.classe, pkDebut, pkFin, trace } },
-    { upsert: true, new: true, runValidators: true },
+    { upsert: true, returnDocument: 'after', runValidators: true },
   );
   console.log(`Route « ${values.route} » enregistrée (PK ${pkDebut} à ${pkFin}).`);
   console.log('Contrôle conseillé : collez le tracé sur https://geojson.io pour le voir sur une carte.');

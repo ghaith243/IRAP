@@ -36,9 +36,19 @@ describe('destinationApresConnexion', () => {
     expect(destinationApresConnexion({ pathname: '/admin/comptes', search: '?actif=true' }, admin)).toBe('/admin/comptes?actif=true');
   });
 
-  it('sans page demandée : administrateur → /admin/comptes, collecteur seul → / (pas encore d’écran de collecte), autres → /', () => {
+  it('sans page demandée : collecteur → /collecte (même administrateur), administrateur seul → /admin/comptes, autres → /', () => {
+    expect(destinationApresConnexion(undefined, collecteur)).toBe('/collecte');
+    expect(destinationApresConnexion(undefined, { roles: ['collecteur', 'administrateur'], doitChangerMotDePasse: false })).toBe('/collecte');
     expect(destinationApresConnexion(undefined, admin)).toBe('/admin/comptes');
-    expect(destinationApresConnexion(undefined, collecteur)).toBe('/');
     expect(destinationApresConnexion(null, { roles: ['valideur'], doitChangerMotDePasse: false })).toBe('/');
+  });
+
+  it('une demande qui est une adresse extérieure ou /connexion comme page demandée arrive quand même à sa page d’arrivée', () => {
+    expect(destinationApresConnexion({ pathname: '/connexion' }, collecteur)).toBe('/collecte');
+    expect(destinationApresConnexion({ pathname: '//pirate.example' }, collecteur)).toBe('/collecte');
+  });
+
+  it('un collecteur dont le mot de passe est temporaire va d’abord le changer', () => {
+    expect(destinationApresConnexion(undefined, { ...collecteur, doitChangerMotDePasse: true })).toBe('/mot-de-passe');
   });
 });

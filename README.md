@@ -33,11 +33,19 @@ Dans PowerShell, depuis le dossier du projet :
 
 ```powershell
 Copy-Item .env.example .env
-notepad .env          # changez SEED_ADMIN_PASSWORD (8 caractères minimum)
+notepad .env          # changez SEED_ADMIN_PASSWORD (8 caractères minimum) et JWT_SECRET (voir ci-dessous)
 npm install
 ```
 
 Le fichier `.env` contient vos réglages et secrets locaux. Il n'est jamais envoyé sur GitHub.
+
+**JWT_SECRET est obligatoire** : c'est la clé qui signe les sessions de connexion. L'API refuse de démarrer, et `docker compose` aussi, s'il manque, s'il fait moins de 32 caractères ou s'il commence encore par « remplacez-moi ». Générez-le avec cette commande et collez le résultat dans `.env` :
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```
+
+Ne le partagez avec personne et ne le versionnez jamais. Si vous aviez déjà un `.env`, ajoutez-y `JWT_SECRET` (voir `.env.example`).
 
 ## 2. Tout lancer avec Docker
 
@@ -57,7 +65,7 @@ Dans un second terminal, remplissez la base avec les données de démonstration 
 docker compose exec api npm run seed
 ```
 
-Rechargez http://localhost:8080 : les trois services doivent être « ok » et la route « RN1 (démo) » apparaît.
+Rechargez http://localhost:8080 et connectez-vous avec `admin@irap.local` et le mot de passe `SEED_ADMIN_PASSWORD` de votre `.env` : les trois services doivent être « ok » et la route « RN1 (démo) » apparaît.
 Pour tout arrêter : `Ctrl+C`, puis `docker compose down`. Ajoutez `-v` pour effacer aussi la base.
 
 ## 3. Développer, avec rechargement à chaud

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { appelApi } from '../api';
 
 interface Sante {
   api: string;
@@ -29,13 +30,12 @@ export function Accueil() {
 
   useEffect(() => {
     let actif = true;
-    fetch('/api/v1/health')
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then((s: Sante) => actif && setSante(s))
+    appelApi<Sante>('/health')
+      .then((s) => actif && setSante(s))
       .catch((e: Error) => actif && setErreurApi(e.message));
-    fetch('/api/v1/routes')
-      .then((r) => (r.ok ? r.json() : []))
-      .then((liste: RouteResume[]) => actif && setRoutes(liste))
+    // Une réponse 401 ici renvoie vers /connexion (voir FournisseurAuth).
+    appelApi<RouteResume[]>('/routes')
+      .then((liste) => actif && setRoutes(liste))
       .catch(() => actif && setRoutes([]));
     return () => {
       actif = false;

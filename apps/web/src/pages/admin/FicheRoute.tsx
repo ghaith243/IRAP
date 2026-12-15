@@ -16,6 +16,7 @@ import { messageErreur, nombreOuNull } from '../../erreurs';
 import { nombre } from '../../format';
 import { Carte } from '../../routes/Carte';
 import { ZoneGeoJson } from '../../routes/ZoneGeoJson';
+import { EditeurTroncons } from './EditeurTroncons';
 import { ComparaisonLongueur } from './NouvelleRoute';
 
 function FormulaireModification({
@@ -227,8 +228,7 @@ export function FicheRoute() {
         <p className="discret">La route ne peut pas être supprimée tant qu'elle a des campagnes.</p>
       )}
 
-      <h2>Tracé</h2>
-      <Carte lignes={[{ cle: 'trace', coordinates: route.trace.coordinates, couleur: '#12406b', epaisseur: 5 }]} />
+      <EditeurTroncons key={route.id} route={route} surEnregistre={setRoute} />
     </section>
   );
 }

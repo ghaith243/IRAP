@@ -1,5 +1,5 @@
 /**
- * Routes (US-103) : GET /routes, GET /routes/:id, POST, PATCH, DELETE.
+ * Routes (US-103) et leurs tronçons (US-104) : GET /routes, GET /routes/:id, POST, PATCH, DELETE, PUT /:id/troncons.
  * Lecture pour tout utilisateur connecté (exigerConnexion, dans app.ts) ; écriture réservée à l'administrateur.
  */
 import {
@@ -17,9 +17,10 @@ import { exigerRole } from '../auth/middleware';
 import { repondreErreur } from '../erreurs';
 import { longueurKm, trancher } from '../geo/pk';
 import { Campaign, Route } from '../models';
-import { validerRoute } from './validation';
+import { lireTroncons, validerRoute } from './validation';
 
 const arrondi = (x: number, decimales: number) => Math.round(x * 10 ** decimales) / 10 ** decimales;
+const AVERTISSEMENT_ETOILES = 'Les étoiles déjà calculées devront être recalculées.';
 
 interface RouteBase {
   _id: unknown;
@@ -195,6 +196,27 @@ export function routesVoies(): Router {
       // Les tronçons sont intégrés à la route : ils partent avec elle.
       await Route.deleteOne({ _id: route._id });
       res.status(204).end();
+    } catch (erreur) {
+      next(erreur);
+    }
+  });
+
+  routeur.put('/:id/troncons', admin, async (req, res, next) => {
+    try {
+      const route = await charger(req.params.id);
+      if (!route) return introuvable(res);
+      const lus = lireTroncons(req.body);
+      if ('champs' in lus) return repondreErreur(res, 400, 'requete_invalide', 'Requête invalide', lus.champs);
+
+      const problemes = verifierTroncons(route.pkDebut, route.pkFin, lus.troncons);
+      if (problemes.length > 0) {
+        return repondreErreur(res, 400, 'troncons_invalides', 'Les tronçons ne couvrent pas correctement la route', { problemes });
+      }
+
+      const apres = await Route.findByIdAndUpdate(route._id, { $set: { troncons: lus.troncons } }, { returnDocument: 'after', runValidators: true }).lean();
+      if (!apres) return introuvable(res);
+      const nbCampagnes = await Campaign.countDocuments({ route: route._id });
+      res.json({ ...versDetail(enRoute(apres), nbCampagnes), ...(nbCampagnes > 0 ? { avertissement: AVERTISSEMENT_ETOILES } : {}) });
     } catch (erreur) {
       next(erreur);
     }

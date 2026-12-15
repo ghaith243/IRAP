@@ -61,7 +61,7 @@ const ACCES: LigneAcces[] = [
     acces: 'connecte',
     corps: () => ({ ancien: MOT_DE_PASSE, nouveau: 'un-nouveau-mot-de-passe' }),
   },
-  // Routes (US-103) : lecture pour tout utilisateur connecté, écriture pour l'administrateur.
+  // Routes (US-103) et tronçons (US-104) : lecture pour tout utilisateur connecté, écriture pour l'administrateur.
   { methode: 'GET', chemin: '/routes', acces: 'connecte' },
   { methode: 'GET', chemin: '/routes/:id', acces: 'connecte', appel: (c) => `/routes/${c.idRoute}` },
   {
@@ -73,6 +73,13 @@ const ACCES: LigneAcces[] = [
   },
   { methode: 'PATCH', chemin: '/routes/:id', acces: ADMIN, appel: (c) => `/routes/${c.idRoute}`, corps: () => ({ nom: 'Route renommée' }) },
   { methode: 'DELETE', chemin: '/routes/:id', acces: ADMIN, appel: (c) => `/routes/${c.idRoute}`, succes: 204 },
+  {
+    methode: 'PUT',
+    chemin: '/routes/:id/troncons',
+    acces: ADMIN,
+    appel: (c) => `/routes/${c.idRoute}/troncons`,
+    corps: () => [{ pkDebut: 0, pkFin: 1, vitesseLimite: 90 }],
+  },
   { methode: 'GET', chemin: '/users', acces: ADMIN },
   {
     methode: 'POST',

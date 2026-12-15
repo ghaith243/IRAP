@@ -333,6 +333,101 @@ describe('DELETE /routes/:id', () => {
   });
 });
 
+describe('PUT /routes/:id/troncons', () => {
+  const put = (app: ReturnType<typeof nouvelleApp>, cookie: string, id: unknown, troncons: unknown) =>
+    request(app).put(`/api/v1/routes/${id}/troncons`).set('Cookie', cookie).send(troncons as object);
+
+  it('remplace toute la liste, triée par PK, et renvoie la route avec les géométries', async () => {
+    const { app, cookie } = await session(['administrateur']);
+    const r = await creerRoute({ troncons: [tronconUnique(0, 10, 30)] });
+    const res = await put(app, cookie, r._id, [
+      { pkDebut: 5, pkFin: 10, vitesseLimite: 90 },
+      { pkDebut: 0, pkFin: 5, vitesseLimite: 50, pietonsAttendus: true, cyclistesAttendus: true },
+    ]);
+    expect(res.status).toBe(200);
+    expect(res.body.troncons.map((t: { pkDebut: number; vitesseLimite: number }) => [t.pkDebut, t.vitesseLimite])).toEqual([[0, 50], [5, 90]]);
+    expect(res.body.troncons[0]).toMatchObject({ pietonsAttendus: true, cyclistesAttendus: true });
+    expect(res.body.troncons[1]).toMatchObject({ pietonsAttendus: false, cyclistesAttendus: false });
+    expect(res.body.troncons[0].geometrie).not.toBeNull();
+    expect(res.body.tronconsComplets).toBe(true);
+    expect(res.body).not.toHaveProperty('avertissement');
+    expect((await Route.findById(r._id).lean())?.troncons).toHaveLength(2);
+  });
+
+  it('accepte aussi { troncons: [...] }', async () => {
+    const { app, cookie } = await session(['administrateur']);
+    const r = await creerRoute();
+    expect((await put(app, cookie, r._id, { troncons: [tronconUnique(0, 10)] })).status).toBe(200);
+  });
+
+  it('arrondit les PK au mètre', async () => {
+    const { app, cookie } = await session(['administrateur']);
+    const r = await creerRoute();
+    const res = await put(app, cookie, r._id, [tronconUnique(0.0001, 4.0004), tronconUnique(4.0004, 9.9996)]);
+    expect(res.status).toBe(200);
+    expect(res.body.troncons.map((t: { pkDebut: number; pkFin: number }) => [t.pkDebut, t.pkFin])).toEqual([[0, 4], [4, 10]]);
+  });
+
+  it.each([
+    ['un trou', [tronconUnique(0, 4), tronconUnique(5, 10)], 'Trou entre le PK 4 et le PK 5'],
+    ['un chevauchement', [tronconUnique(0, 6), tronconUnique(5, 10)], 'Chevauchement entre le PK 5 et le PK 6'],
+    ['un début manquant', [tronconUnique(1, 10)], 'Le premier tronçon commence au PK 1'],
+    ['une fin manquante', [tronconUnique(0, 9)], 'Le dernier tronçon finit au PK 9'],
+    ['une vitesse trop basse', [tronconUnique(0, 10, 5)], 'vitesse limite'],
+    ['une vitesse trop haute', [tronconUnique(0, 10, 140)], 'vitesse limite'],
+    ['un PK de fin égal au PK de début', [tronconUnique(0, 5), tronconUnique(5, 5), tronconUnique(5, 10)], 'le PK de fin doit être supérieur'],
+    ['une liste vide', [], 'Aucun tronçon'],
+  ])('refuse %s : 400 avec les problèmes dans details, et ne change rien', async (_, troncons, extrait) => {
+    const { app, cookie } = await session(['administrateur']);
+    const r = await creerRoute({ troncons: [tronconUnique(0, 10, 70)] });
+    const res = await put(app, cookie, r._id, troncons);
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('troncons_invalides');
+    expect(res.body.details.problemes.join(' | ')).toContain(extrait);
+    const enBase = await Route.findById(r._id).lean();
+    expect(enBase?.troncons.map((t) => t.vitesseLimite)).toEqual([70]);
+  });
+
+  it('liste tous les problèmes à la fois', async () => {
+    const { app, cookie } = await session(['administrateur']);
+    const r = await creerRoute();
+    const res = await put(app, cookie, r._id, [tronconUnique(1, 3), tronconUnique(2, 4), tronconUnique(6, 9)]);
+    expect(res.body.details.problemes).toHaveLength(4);
+  });
+
+  it('refuse un corps mal formé : 400', async () => {
+    const { app, cookie } = await session(['administrateur']);
+    const r = await creerRoute();
+    for (const mauvais of [
+      'texte',
+      { troncons: 'x' },
+      [{ pkDebut: 0, pkFin: 10 }],
+      [{ pkDebut: '0', pkFin: 10, vitesseLimite: 90 }],
+      [{ ...tronconUnique(0, 10), pietonsAttendus: 'oui' }],
+      [{ ...tronconUnique(0, 10), route: 'x' }],
+      [null],
+    ]) {
+      const res = await put(app, cookie, r._id, mauvais);
+      expect(res.status, JSON.stringify(mauvais)).toBe(400);
+    }
+  });
+
+  it('reste permis quand des campagnes existent, avec l’avertissement sur les étoiles', async () => {
+    const { app, cookie } = await session(['administrateur']);
+    const r = await creerRoute();
+    await creerCampagne(r._id);
+    const res = await put(app, cookie, r._id, [tronconUnique(0, 10, 70)]);
+    expect(res.status).toBe(200);
+    expect(res.body.avertissement).toBe('Les étoiles déjà calculées devront être recalculées.');
+    expect(res.body.troncons[0].vitesseLimite).toBe(70);
+  });
+
+  it('404 pour une route inconnue', async () => {
+    const { app, cookie } = await session(['administrateur']);
+    expect((await put(app, cookie, new mongoose.Types.ObjectId(), [tronconUnique(0, 10)])).status).toBe(404);
+  });
+});
+
 describe('écriture réservée à l’administrateur, lecture pour tous', () => {
   it.each(['collecteur', 'valideur', 'consultant'] as Role[])('403 en écriture pour %s, et rien ne change', async (role) => {
     const { app, cookie } = await session([role]);
@@ -341,6 +436,7 @@ describe('écriture réservée à l’administrateur, lecture pour tous', () => 
     expect((await request(app).get(`/api/v1/routes/${id}`).set('Cookie', cookie)).status).toBe(200);
     expect((await request(app).post('/api/v1/routes').set('Cookie', cookie).send(corps({ nom: 'Autre' }))).status).toBe(403);
     expect((await request(app).patch(`/api/v1/routes/${id}`).set('Cookie', cookie).send({ nom: 'Pirate' })).status).toBe(403);
+    expect((await request(app).put(`/api/v1/routes/${id}/troncons`).set('Cookie', cookie).send([tronconUnique(0, 10, 30)])).status).toBe(403);
     expect((await request(app).delete(`/api/v1/routes/${id}`).set('Cookie', cookie)).status).toBe(403);
     const enBase = await Route.find().lean();
     expect(enBase).toHaveLength(1);

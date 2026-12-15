@@ -11,7 +11,7 @@ import {
   type RouteResume,
   type Troncon,
 } from '@irap/shared';
-import { Router, type Response } from 'express';
+import express, { Router, type Response } from 'express';
 import mongoose from 'mongoose';
 import { exigerRole } from '../auth/middleware';
 import { repondreErreur } from '../erreurs';
@@ -102,6 +102,9 @@ const introuvable = (res: Response) => repondreErreur(res, 404, 'introuvable', '
 export function routesVoies(): Router {
   const routeur = Router();
   const admin = exigerRole('administrateur');
+  // Seules ces deux écritures reçoivent un tracé : 2 Mo (le reste de l'API est limité à 1 Mo, voir app.ts).
+  // Le corps n'est lu qu'après le contrôle du rôle.
+  const corpsRoute = express.json({ limit: '2mb' });
 
   async function charger(id: unknown) {
     if (typeof id !== 'string' || !mongoose.isValidObjectId(id)) return null;
@@ -130,7 +133,7 @@ export function routesVoies(): Router {
     }
   });
 
-  routeur.post('/', admin, async (req, res, next) => {
+  routeur.post('/', admin, corpsRoute, async (req, res, next) => {
     try {
       const verdict = validerRoute(req.body, true);
       if ('champs' in verdict) return repondreErreur(res, 400, 'requete_invalide', 'Requête invalide', verdict.champs);
@@ -150,7 +153,7 @@ export function routesVoies(): Router {
     }
   });
 
-  routeur.patch('/:id', admin, async (req, res, next) => {
+  routeur.patch('/:id', admin, corpsRoute, async (req, res, next) => {
     try {
       const route = await charger(req.params.id);
       if (!route) return introuvable(res);

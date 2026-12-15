@@ -78,7 +78,7 @@ const ACCES: LigneAcces[] = [
     chemin: '/routes/:id/troncons',
     acces: ADMIN,
     appel: (c) => `/routes/${c.idRoute}/troncons`,
-    corps: () => [{ pkDebut: 0, pkFin: 1, vitesseLimite: 90 }],
+    corps: () => ({ troncons: [{ pkDebut: 0, pkFin: 1, vitesseLimite: 90 }] }),
   },
   { methode: 'GET', chemin: '/users', acces: ADMIN },
   {

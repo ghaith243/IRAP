@@ -100,7 +100,7 @@ export function EditeurTroncons({ route, surEnregistre }: { route: RouteDetail; 
     setAvertissement(null);
     setEnvoi(true);
     try {
-      const r = await appelApi<RouteDetail>(`/routes/${route.id}/troncons`, { methode: 'PUT', corps: troncons });
+      const r = await appelApi<RouteDetail>(`/routes/${route.id}/troncons`, { methode: 'PUT', corps: { troncons } });
       setLignes(r.troncons.map(versLigne));
       setAvertissement(r.avertissement ?? null);
       setEnregistre(true);

@@ -33,12 +33,21 @@ function exigerBase(_req: Request, res: Response, next: NextFunction) {
   next();
 }
 
+/** POST /api/v1/routes et PATCH /api/v1/routes/:id : ces deux requêtes lisent leur corps elles-mêmes (limite à 2 Mo). */
+function estEcritureRouteAvecTrace(req: Request): boolean {
+  if (req.method === 'POST') return /^\/api\/v1\/routes\/?$/.test(req.path);
+  if (req.method === 'PATCH') return /^\/api\/v1\/routes\/[^/]+\/?$/.test(req.path);
+  return false;
+}
+
 export function createApp(auth: ConfigAuth, deps: Dependances = { verifierIA }) {
   const app = express();
   // Derrière nginx (réseau Docker), l'adresse du client est dans X-Forwarded-For : on ne fait confiance à cet
   // en-tête que s'il vient d'un réseau local ou privé. Un client qui joint l'API directement ne peut pas le falsifier.
   app.set('trust proxy', 'loopback, linklocal, uniquelocal');
-  app.use(express.json({ limit: '5mb' }));
+  // Corps JSON limité à 1 Mo partout, sauf POST /routes et PATCH /routes/:id (tracés GeoJSON) : voir corpsRoute dans voies/routes.ts.
+  const jsonGlobal = express.json({ limit: '1mb' });
+  app.use((req, res, next) => (estEcritureRouteAvecTrace(req) ? next() : jsonGlobal(req, res, next)));
 
   const api = express.Router();
 

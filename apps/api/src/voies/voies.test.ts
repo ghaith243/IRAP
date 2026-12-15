@@ -334,8 +334,11 @@ describe('DELETE /routes/:id', () => {
 });
 
 describe('PUT /routes/:id/troncons', () => {
+  const putBrut = (app: ReturnType<typeof nouvelleApp>, cookie: string, id: unknown, corps: unknown) =>
+    request(app).put(`/api/v1/routes/${id}/troncons`).set('Cookie', cookie).send(corps as object);
+  // Seul format accepté : { troncons: [...] }.
   const put = (app: ReturnType<typeof nouvelleApp>, cookie: string, id: unknown, troncons: unknown) =>
-    request(app).put(`/api/v1/routes/${id}/troncons`).set('Cookie', cookie).send(troncons as object);
+    putBrut(app, cookie, id, { troncons });
 
   it('remplace toute la liste, triée par PK, et renvoie la route avec les géométries', async () => {
     const { app, cookie } = await session(['administrateur']);
@@ -354,10 +357,15 @@ describe('PUT /routes/:id/troncons', () => {
     expect((await Route.findById(r._id).lean())?.troncons).toHaveLength(2);
   });
 
-  it('accepte aussi { troncons: [...] }', async () => {
+  it('n’accepte que { troncons: [...] } : une liste nue est refusée (400) et ne change rien', async () => {
     const { app, cookie } = await session(['administrateur']);
-    const r = await creerRoute();
-    expect((await put(app, cookie, r._id, { troncons: [tronconUnique(0, 10)] })).status).toBe(200);
+    const r = await creerRoute({ troncons: [tronconUnique(0, 10, 70)] });
+    const res = await putBrut(app, cookie, r._id, [tronconUnique(0, 10, 30)]);
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('requete_invalide');
+    expect(res.body.details.troncons).toBeDefined();
+    const apres = await request(app).get(`/api/v1/routes/${r._id}`).set('Cookie', cookie);
+    expect(apres.body.troncons[0].vitesseLimite).toBe(70);
   });
 
   it('arrondit les PK au mètre', async () => {
@@ -398,9 +406,11 @@ describe('PUT /routes/:id/troncons', () => {
   it('refuse un corps mal formé : 400', async () => {
     const { app, cookie } = await session(['administrateur']);
     const r = await creerRoute();
+    for (const mauvais of ['texte', { troncons: 'x' }, {}, [tronconUnique(0, 10)]]) {
+      const res = await putBrut(app, cookie, r._id, mauvais);
+      expect(res.status, JSON.stringify(mauvais)).toBe(400);
+    }
     for (const mauvais of [
-      'texte',
-      { troncons: 'x' },
       [{ pkDebut: 0, pkFin: 10 }],
       [{ pkDebut: '0', pkFin: 10, vitesseLimite: 90 }],
       [{ ...tronconUnique(0, 10), pietonsAttendus: 'oui' }],
@@ -436,7 +446,7 @@ describe('écriture réservée à l’administrateur, lecture pour tous', () => 
     expect((await request(app).get(`/api/v1/routes/${id}`).set('Cookie', cookie)).status).toBe(200);
     expect((await request(app).post('/api/v1/routes').set('Cookie', cookie).send(corps({ nom: 'Autre' }))).status).toBe(403);
     expect((await request(app).patch(`/api/v1/routes/${id}`).set('Cookie', cookie).send({ nom: 'Pirate' })).status).toBe(403);
-    expect((await request(app).put(`/api/v1/routes/${id}/troncons`).set('Cookie', cookie).send([tronconUnique(0, 10, 30)])).status).toBe(403);
+    expect((await request(app).put(`/api/v1/routes/${id}/troncons`).set('Cookie', cookie).send({ troncons: [tronconUnique(0, 10, 30)] })).status).toBe(403);
     expect((await request(app).delete(`/api/v1/routes/${id}`).set('Cookie', cookie)).status).toBe(403);
     const enBase = await Route.find().lean();
     expect(enBase).toHaveLength(1);
@@ -449,5 +459,39 @@ describe('écriture réservée à l’administrateur, lecture pour tous', () => 
     const compte = await creerCompte(['administrateur', 'collecteur']);
     const cookie = await ouvrirSession(app, compte.email, MOT_DE_PASSE);
     expect((await request(app).post('/api/v1/routes').set('Cookie', cookie).send(corps())).status).toBe(201);
+  });
+});
+
+describe('Taille des corps JSON', () => {
+  const MO = 1024 * 1024;
+  /** Corps JSON d'environ `octets` octets (un champ de remplissage inconnu : refusé par la validation, mais lu en entier). */
+  const gros = (octets: number) => ({ remplissage: 'x'.repeat(octets) });
+
+  it('POST /routes : 1,5 Mo est lu (400 de validation, pas 413) ; au-delà de 2 Mo : 413', async () => {
+    const { app, cookie } = await session(['administrateur']);
+    const ok = await request(app).post('/api/v1/routes').set('Cookie', cookie).send({ ...corps(), ...gros(1.5 * MO) });
+    expect(ok.status).toBe(400);
+    const trop = await request(app).post('/api/v1/routes').set('Cookie', cookie).send({ ...corps(), ...gros(2.1 * MO) });
+    expect(trop.status).toBe(413);
+    expect(trop.body.code).toBe('requete_trop_grande');
+  });
+
+  it('PATCH /routes/:id : 1,5 Mo est lu ; au-delà de 2 Mo : 413', async () => {
+    const { app, cookie } = await session(['administrateur']);
+    const r = await creerRoute();
+    const ok = await request(app).patch(`/api/v1/routes/${r._id}`).set('Cookie', cookie).send({ nom: 'RN-x', ...gros(1.5 * MO) });
+    expect(ok.status).toBe(400);
+    const trop = await request(app).patch(`/api/v1/routes/${r._id}`).set('Cookie', cookie).send({ nom: 'RN-x', ...gros(2.1 * MO) });
+    expect(trop.status).toBe(413);
+  });
+
+  it('le reste de l’API reste limité à 1 Mo : PUT /routes/:id/troncons, POST /users, POST /auth/connexion', async () => {
+    const { app, cookie } = await session(['administrateur']);
+    const r = await creerRoute();
+    expect((await request(app).put(`/api/v1/routes/${r._id}/troncons`).set('Cookie', cookie).send({ troncons: [], ...gros(1.2 * MO) })).status).toBe(413);
+    expect((await request(app).post('/api/v1/users').set('Cookie', cookie).send(gros(1.2 * MO))).status).toBe(413);
+    expect((await request(app).post('/api/v1/auth/connexion').send(gros(1.2 * MO))).status).toBe(413);
+    // Juste sous la limite : lu, puis refusé par la validation.
+    expect((await request(app).put(`/api/v1/routes/${r._id}/troncons`).set('Cookie', cookie).send({ troncons: [], ...gros(0.9 * MO) })).status).toBe(400);
   });
 });

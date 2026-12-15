@@ -64,13 +64,13 @@ export function validerRoute(corps: unknown, complet: boolean): { donnees: Donne
 const CHAMPS_TRONCON = ['pkDebut', 'pkFin', 'vitesseLimite', 'pietonsAttendus', 'cyclistesAttendus'];
 
 /**
- * Forme des tronçons reçus (liste, ou { troncons: liste }) : types et champs connus seulement.
+ * Forme des tronçons reçus ({ troncons: liste }, seul format accepté) : types et champs connus seulement.
  * Les règles de cohérence (couverture, trous, vitesses) sont celles de verifierTroncons, appliquées ensuite.
  * Les PK sont arrondis au mètre et les tronçons triés par PK.
  */
 export function lireTroncons(corps: unknown): { troncons: Troncon[] } | { champs: Champs } {
-  const liste = Array.isArray(corps) ? corps : (corps as { troncons?: unknown } | null)?.troncons;
-  if (!Array.isArray(liste)) return { champs: { troncons: 'Une liste de tronçons est attendue' } };
+  const liste = Array.isArray(corps) ? undefined : (corps as { troncons?: unknown } | null)?.troncons;
+  if (!Array.isArray(liste)) return { champs: { troncons: 'Un objet { "troncons": [...] } est attendu' } };
   if (liste.length > 500) return { champs: { troncons: 'Trop de tronçons (500 au plus)' } };
 
   const champs: Champs = {};

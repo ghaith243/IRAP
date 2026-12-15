@@ -30,6 +30,10 @@ interface Contexte {
   idRoute: string;
   /** Identifiant d'une campagne préparée, pour les chemins en /campaigns/:id (celle du compte connecté s'il est collecteur). */
   idCampagne: string;
+  /** Une campagne sur laquelle le compte connecté peut changer le statut vers en_cours : la sienne (préparée) s'il est collecteur, sinon une campagne terminée (l'administrateur la rouvre). */
+  idCampagneStatut: string;
+  /** Un compte collecteur actif, pour créer une campagne. */
+  idCollecteur: string;
 }
 
 interface LigneAcces {
@@ -82,16 +86,26 @@ const ACCES: LigneAcces[] = [
     appel: (c) => `/routes/${c.idRoute}/troncons`,
     corps: () => ({ troncons: [{ pkDebut: 0, pkFin: 1, vitesseLimite: 90 }] }),
   },
-  // Campagnes (US-106) : le collecteur voit les siennes, l'administrateur toutes ; seul le collecteur change leur statut.
+  // Campagnes (US-105, US-106) : le collecteur voit les siennes, l'administrateur toutes et les gère ;
+  // le statut change selon TRANSITIONS_STATUT (collecteur sur ses campagnes, administrateur pour rouvrir).
   { methode: 'GET', chemin: '/campaigns', acces: ['collecteur', 'administrateur'] },
   { methode: 'GET', chemin: '/campaigns/:id', acces: ['collecteur', 'administrateur'], appel: (c) => `/campaigns/${c.idCampagne}` },
   {
+    methode: 'POST',
+    chemin: '/campaigns',
+    acces: ADMIN,
+    corps: (c) => ({ route: c.idRoute, sens: 'aller', date: '2026-12-20', collecteur: c.idCollecteur }),
+    succes: 201,
+  },
+  { methode: 'PATCH', chemin: '/campaigns/:id', acces: ADMIN, appel: (c) => `/campaigns/${c.idCampagne}`, corps: () => ({ vehicule: 'Camionnette' }) },
+  {
     methode: 'PATCH',
     chemin: '/campaigns/:id/statut',
-    acces: ['collecteur'],
-    appel: (c) => `/campaigns/${c.idCampagne}/statut`,
+    acces: ['collecteur', 'administrateur'],
+    appel: (c) => `/campaigns/${c.idCampagneStatut}/statut`,
     corps: () => ({ statut: 'en_cours' }),
   },
+  { methode: 'DELETE', chemin: '/campaigns/:id', acces: ADMIN, appel: (c) => `/campaigns/${c.idCampagne}`, succes: 204 },
   { methode: 'GET', chemin: '/users', acces: ADMIN },
   {
     methode: 'POST',
@@ -144,11 +158,21 @@ describe.each(ACCES)('$methode $chemin', (ligne) => {
   async function contexte(connecte?: { _id: mongoose.Types.ObjectId; roles: string[] }): Promise<Contexte> {
     const route = await Route.create({ nom: 'RN-acces', classe: 'RN', pkDebut: 0, pkFin: 1, trace: TRACE });
     const cible = await creerCompte(['consultant']);
-    const idCollecteur = connecte?.roles.includes('collecteur') ? connecte._id : (await creerCompte(['collecteur']))._id;
+    const estCollecteur = connecte?.roles.includes('collecteur') ?? false;
+    const idCollecteur = estCollecteur ? connecte!._id : (await creerCompte(['collecteur']))._id;
     // La campagne est sur une autre route : DELETE /routes/:id exige une route sans campagne.
     const autreRoute = await Route.create({ nom: 'RN-acces-campagne', classe: 'RN', pkDebut: 0, pkFin: 1, trace: TRACE });
     const campagne = await Campaign.create({ route: autreRoute._id, sens: 'aller', date: new Date('2026-11-21'), collecteur: idCollecteur });
-    return { idCompte: String(cible._id), idRoute: String(route._id), idCampagne: String(campagne._id) };
+    const pourStatut = estCollecteur
+      ? campagne
+      : await Campaign.create({ route: autreRoute._id, sens: 'aller', date: new Date('2026-11-22'), collecteur: idCollecteur, statut: 'terminee' });
+    return {
+      idCompte: String(cible._id),
+      idRoute: String(route._id),
+      idCampagne: String(campagne._id),
+      idCampagneStatut: String(pourStatut._id),
+      idCollecteur: String(idCollecteur),
+    };
   }
 
   if (ligne.acces !== 'public') {
@@ -227,6 +251,8 @@ describe('les rôles se cumulent, mais l’administrateur n’a pas les droits d
       idCompte: String((await creerCompte(['consultant']))._id),
       idRoute: String(new mongoose.Types.ObjectId()),
       idCampagne: String(new mongoose.Types.ObjectId()),
+      idCampagneStatut: String(new mongoose.Types.ObjectId()),
+      idCollecteur: String(new mongoose.Types.ObjectId()),
     };
     for (const l of reservees) expect((await appeler(app, l, c, cookie)).status, cle(l.methode, l.chemin)).toBe(403);
   });

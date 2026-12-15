@@ -19,7 +19,7 @@ Ce dépôt contient la **base du sprint 0** :
 
 ## Prérequis (Windows)
 
-- **Node.js 20 ou plus** : `node -v`
+- **Node.js 20.19 ou plus** : `node --version` doit afficher `v20.19.0` ou plus (le pilote MongoDB l'exige). Sinon, installez la dernière version LTS depuis https://nodejs.org
 - **Docker Desktop** démarré (icône de la baleine dans la barre des tâches) : `docker -v`
 - **Python 3.11 ou plus** : `py --version`
 - **Git** et un compte GitHub

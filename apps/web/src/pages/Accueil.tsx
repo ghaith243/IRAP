@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { appelApi } from '../api';
+import { useAuth } from '../auth/contexte';
 
 interface Sante {
   api: string;
@@ -24,6 +25,9 @@ function Pastille({ etat }: { etat: string | undefined }) {
 }
 
 export function Accueil() {
+  // La liste des routes est réservée aux administrateurs (GET /routes) : les autres rôles ne la demandent pas.
+  const { utilisateur } = useAuth();
+  const voitLesRoutes = utilisateur?.roles.includes('administrateur') ?? false;
   const [sante, setSante] = useState<Sante | null>(null);
   const [erreurApi, setErreurApi] = useState<string | null>(null);
   const [routes, setRoutes] = useState<RouteResume[] | null>(null);
@@ -34,13 +38,15 @@ export function Accueil() {
       .then((s) => actif && setSante(s))
       .catch((e: Error) => actif && setErreurApi(e.message));
     // Une réponse 401 ici renvoie vers /connexion (voir FournisseurAuth).
-    appelApi<RouteResume[]>('/routes')
-      .then((liste) => actif && setRoutes(liste))
-      .catch(() => actif && setRoutes([]));
+    if (voitLesRoutes) {
+      appelApi<RouteResume[]>('/routes')
+        .then((liste) => actif && setRoutes(liste))
+        .catch(() => actif && setRoutes([]));
+    }
     return () => {
       actif = false;
     };
-  }, []);
+  }, [voitLesRoutes]);
 
   return (
     <section>
@@ -77,8 +83,8 @@ export function Accueil() {
         </table>
       )}
 
-      <h2>Routes en base</h2>
-      {routes === null && <p>Chargement…</p>}
+      {voitLesRoutes && <h2>Routes en base</h2>}
+      {voitLesRoutes && routes === null && <p>Chargement…</p>}
       {routes?.length === 0 && (
         <p className="discret">
           Aucune route. Remplissez la base avec <code>npm run seed</code>.

@@ -268,3 +268,85 @@ button:disabled {
 .connexion button {
   margin-top: 1rem;
 }
+
+/* Comptes (US-102) */
+.filtres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.defile {
+  overflow-x: auto;
+}
+
+.comptes {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.comptes th,
+.comptes td {
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--bord);
+  text-align: left;
+  vertical-align: top;
+}
+
+.comptes tr.inactif td {
+  color: #6b7785;
+}
+
+.comptes .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.formulaire-compte {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-width: 32rem;
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--bord);
+  border-radius: 8px;
+}
+
+.roles-choix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  border: 1px solid var(--bord);
+  border-radius: 6px;
+}
+
+.champ-mdp {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.champ-mdp input {
+  flex: 1;
+}
+
+.boutons-ligne {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.mdp-affiche {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 2px solid #f0ad4e;
+  border-radius: 8px;
+  background: #fff8e6;
+}
+
+.mdp-affiche code {
+  font-size: 1.25rem;
+  letter-spacing: 0.05em;
+}

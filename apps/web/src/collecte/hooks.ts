@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { lireEspace, type EspaceStockage } from './stockage';
 
 const PORTRAIT = '(orientation: portrait)';
 
@@ -46,4 +47,20 @@ export function useBatterie(): { disponible: boolean; branche: boolean | null } 
   }, [getBattery]);
 
   return { disponible: Boolean(getBattery) && branche !== null, branche };
+}
+
+/** Place utilisée et restante sur le téléphone, relue toutes les `periodeMs` (et quand `declencheur` change). */
+export function useEspace(declencheur: unknown = null, periodeMs = 15000): EspaceStockage | null {
+  const [espace, setEspace] = useState<EspaceStockage | null>(null);
+  useEffect(() => {
+    let actif = true;
+    const relire = () => void lireEspace().then((e) => actif && setEspace(e));
+    relire();
+    const minuteur = window.setInterval(relire, periodeMs);
+    return () => {
+      actif = false;
+      window.clearInterval(minuteur);
+    };
+  }, [declencheur, periodeMs]);
+  return espace;
 }

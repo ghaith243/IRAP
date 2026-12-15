@@ -7,6 +7,7 @@ import { RouteRole } from './auth/RouteRole';
 import { Accueil } from './pages/Accueil';
 import { Collecte } from './pages/Collecte';
 import { CollecteCampagne } from './pages/CollecteCampagne';
+import { MesPhotos } from './pages/MesPhotos';
 import { Connexion } from './pages/Connexion';
 import { TestPwa } from './pages/TestPwa';
 
@@ -67,6 +68,7 @@ export function App() {
             <Route element={<RouteRole roles={ROLES_COLLECTE} />}>
               <Route path="/collecte" element={<Collecte />} />
               <Route path="/collecte/:id" element={<CollecteCampagne />} />
+              <Route path="/collecte/:id/photos" element={<MesPhotos />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

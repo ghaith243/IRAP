@@ -48,6 +48,7 @@ export function Collecte() {
                 </div>
               </div>
               <span className={`statut statut-${c.statut}`}>{LIBELLE_STATUT[c.statut] ?? c.statut}</span>
+              <Link to={`/collecte/${c.id}/photos`}>Mes photos</Link>
               <Link className="bouton principal" to={`/collecte/${c.id}`}>
                 {c.statut === 'en_cours' ? 'Continuer' : 'Ouvrir'}
               </Link>

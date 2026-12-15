@@ -9,11 +9,12 @@ import { ErreurApi, appelApi } from '../api';
 import { gpsPrecis, toutEstPret } from '../collecte/controle';
 import { Declencheur, type PositionGps } from '../collecte/declencheur';
 import { VerrouEcran } from '../collecte/ecran';
-import { nombre, msVersKmh } from '../collecte/format';
-import { useBatterie, usePortrait } from '../collecte/hooks';
+import { useBatterie, useEspace, usePortrait } from '../collecte/hooks';
 import { creerCamera, creerGps, modeSimulation } from '../collecte/fabrique';
 import { vitesseSimulee } from '../collecte/simulation';
 import type { SourceCamera, SourceGps } from '../collecte/sources';
+import { construireMetadonnees, demanderPersistance, resumeEspace, stockagePhotos } from '../collecte/stockage';
+import { msVersKmh, nombre, taille } from '../collecte/format';
 
 type Etat = 'preparation' | 'en_cours' | 'pause';
 type CausePause = 'manuelle' | 'arriere_plan';
@@ -44,6 +45,8 @@ export function CollecteCampagne() {
   const [occupe, setOccupe] = useState(false);
   const [confirmerArret, setConfirmerArret] = useState(false);
   const [etaitEnCours, setEtaitEnCours] = useState(false);
+  const [persistant, setPersistant] = useState<boolean | null>(null);
+  const espace = useEspace(mesure.photos);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const etatRef = useRef<Etat>('preparation');
@@ -68,17 +71,35 @@ export function CollecteCampagne() {
     };
   }, [id]);
 
-  /** Prend la photo depuis le flux de la caméra, sans appui. */
-  const photographier = useCallback(async () => {
-    try {
-      const source = camera.current;
-      if (!source) throw new Error('Caméra fermée');
-      await source.capturer();
-      setMesure((m) => ({ ...m, photos: m.photos + 1 }));
-    } catch {
-      setMesure((m) => ({ ...m, manquees: m.manquees + 1 }));
-    }
-  }, []);
+  // Le compteur de photos reprend ce qui est déjà stocké sur le téléphone pour cette campagne.
+  useEffect(() => {
+    if (!id) return;
+    let actif = true;
+    stockagePhotos
+      .compter(id)
+      .then((n) => actif && setMesure((m) => ({ ...m, photos: n })))
+      .catch(() => undefined);
+    return () => {
+      actif = false;
+    };
+  }, [id]);
+
+  /** Prend la photo depuis le flux de la caméra, sans appui, et la range dans IndexedDB avec sa position. */
+  const photographier = useCallback(
+    async (pos: PositionGps) => {
+      try {
+        const source = camera.current;
+        if (!source || !id || !detail) throw new Error('Caméra fermée');
+        const images = await source.capturer();
+        const metadonnees = construireMetadonnees({ campagne: id, route: detail.route.id }, pos);
+        await stockagePhotos.ajouter(metadonnees, images);
+        setMesure((m) => ({ ...m, photos: m.photos + 1 }));
+      } catch {
+        setMesure((m) => ({ ...m, manquees: m.manquees + 1 }));
+      }
+    },
+    [id, detail],
+  );
 
   const surPosition = useCallback(
     (pos: PositionGps) => {
@@ -88,7 +109,7 @@ export function CollecteCampagne() {
       if (!d || etatRef.current !== 'en_cours') return;
       const r = d.ajouter(pos);
       setMesure((m) => ({ ...m, prochaineM: r.prochaineDansM }));
-      if (r.declenche) void photographier();
+      if (r.declenche) void photographier(pos);
     },
     [photographier],
   );
@@ -158,7 +179,8 @@ export function CollecteCampagne() {
         setDetail({ ...detail, campagne: { ...detail.campagne, statut: 'en_cours' } });
       }
       declencheur.current = new Declencheur(detail.campagne.pasPhotoKm * 1000, detail.precisionMaxM);
-      setMesure({ photos: 0, manquees: 0, prochaineM: null });
+      setMesure((m) => ({ ...m, manquees: 0, prochaineM: null }));
+      void demanderPersistance().then(setPersistant);
       setCause(null);
       gps.current?.collecteDemarree?.();
       changerEtat('en_cours');
@@ -297,6 +319,16 @@ export function CollecteCampagne() {
               </label>
             </li>
           </ul>
+
+          <p className="discret" data-testid="espace">
+            Stockage du téléphone : {(espace && resumeEspace(espace, taille)) ?? 'place disponible inconnue'}
+            {persistant === false && ' · le navigateur peut effacer les photos si la place manque'}
+          </p>
+          <p>
+            <Link to={`/collecte/${id}/photos`}>
+              Mes photos ({mesure.photos})
+            </Link>
+          </p>
 
           {!window.isSecureContext && (
             <p className="alerte">La caméra et le GPS exigent HTTPS : ouvrez l'application par son adresse sécurisée.</p>

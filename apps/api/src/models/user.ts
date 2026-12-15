@@ -12,6 +12,11 @@ const userSchema = new Schema(
       validate: { validator: (r: string[]) => r.length > 0, message: 'Au moins un rôle' },
     },
     actif: { type: Boolean, default: true },
+    // Mot de passe temporaire : le compte ne peut rien faire d'autre que le changer (US-102).
+    doitChangerMotDePasse: { type: Boolean, default: false },
+    // Augmente à chaque changement de mot de passe ou de rôles et à chaque désactivation : les jetons émis avant ne valent plus.
+    versionJeton: { type: Number, default: 0 },
+    derniereConnexion: { type: Date, default: null },
   },
   { timestamps: true },
 );

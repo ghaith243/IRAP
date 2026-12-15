@@ -1,11 +1,12 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
 import type { ConfigAuth } from './auth/configuration';
-import { exigerConnexion } from './auth/middleware';
+import { exigerConnexion, exigerRole } from './auth/middleware';
 import { routesAuth } from './auth/routes';
 import { config } from './config';
 import { baseConnectee } from './db';
 import { repondreErreur } from './erreurs';
 import { Route } from './models';
+import { routesUtilisateurs } from './utilisateurs/routes';
 
 type Etat = 'ok' | 'indisponible';
 
@@ -52,7 +53,10 @@ export function createApp(auth: ConfigAuth, deps: Dependances = { verifierIA }) 
 
   api.use('/auth', exigerBase, routesAuth(auth));
 
-  api.get('/routes', exigerBase, exigerConnexion(auth), async (_req, res) => {
+  // Règle d'accès : chaque route est réservée aux rôles qui en ont besoin (docs/acces.md, apps/api/src/acces.test.ts).
+  api.use('/users', exigerBase, exigerConnexion(auth), exigerRole('administrateur'), routesUtilisateurs());
+
+  api.get('/routes', exigerBase, exigerConnexion(auth), exigerRole('administrateur'), async (_req, res) => {
     const routes = await Route.find().sort({ nom: 1 }).lean();
     res.json(routes);
   });

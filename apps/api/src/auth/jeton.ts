@@ -10,10 +10,15 @@ export interface ContenuJeton {
   /** Identifiant de l'utilisateur. */
   sub: string;
   roles: Role[];
+  /** Version du jeton de l'utilisateur à la création : refusé si elle ne correspond plus à celle de la base. */
+  version: number;
 }
 
-export async function creerJeton(auth: ConfigAuth, utilisateur: { id: string; roles: readonly Role[] }): Promise<string> {
-  return new SignJWT({ roles: [...utilisateur.roles] })
+export async function creerJeton(
+  auth: ConfigAuth,
+  utilisateur: { id: string; roles: readonly Role[]; versionJeton?: number },
+): Promise<string> {
+  return new SignJWT({ roles: [...utilisateur.roles], ver: utilisateur.versionJeton ?? 0 })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(utilisateur.id)
     .setIssuedAt()
@@ -26,7 +31,9 @@ export async function lireJeton(auth: ConfigAuth, jeton: string): Promise<Conten
   try {
     const { payload } = await jwtVerify(jeton, auth.secret, { algorithms: ['HS256'] });
     if (typeof payload.sub !== 'string' || !Array.isArray(payload.roles)) return null;
-    return { sub: payload.sub, roles: payload.roles as Role[] };
+    // Un jeton sans « ver » (émis avant US-102) vaut version 0, celle d'un compte jamais modifié.
+    const version = typeof payload.ver === 'number' ? payload.ver : 0;
+    return { sub: payload.sub, roles: payload.roles as Role[], version };
   } catch {
     return null;
   }

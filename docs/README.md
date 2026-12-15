@@ -4,6 +4,7 @@
 - Product backlog (63 stories, sprints S0 à S5) : https://claude.ai/artifact/JkNsyS7HQ8ioqrCb8cqmwE
 - Conception (architecture, cas d'utilisation, classes, séquences, API, décisions) : https://claude.ai/artifact/Gh2Ho487PT3QLZgxSpXTsf
 - Authentification (US-101), décisions : `docs/authentification.md`.
+- Règle d'accès par rôle, comptes et mots de passe (US-102) : `docs/acces.md`.
 
 Les deux liens ci-dessus sont privés tant que leur propriétaire ne les partage pas avec l'équipe.
 

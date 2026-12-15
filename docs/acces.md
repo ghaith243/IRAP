@@ -1,0 +1,62 @@
+# Règle d'accès (US-102)
+
+**Chaque écran et chaque route de l'API est réservé aux rôles qui en ont besoin.**
+
+Les rôles sont `administrateur`, `collecteur`, `valideur` et `consultant`. Ils se cumulent : un compte peut en avoir plusieurs, et un seul rôle en commun avec ceux d'une route suffit.
+
+L'administrateur **gère** : comptes, routes, campagnes, paramètres. Il n'a pas les droits des autres rôles : il ne collecte pas et ne valide pas, sauf si on lui donne aussi le rôle de collecteur ou de valideur. Pour qu'un administrateur collecte, on ajoute le rôle `collecteur` à son compte.
+
+Cette règle vaut pour toutes les stories. Une route ou un écran sans rôle déclaré est une erreur.
+
+## Où c'est écrit dans le code
+
+| Quoi | Où |
+| --- | --- |
+| Routes de l'API, avec leurs rôles | `apps/api/src/app.ts` (`exigerConnexion` puis `exigerRole(...)`) |
+| Vérification de chaque route | `apps/api/src/acces.test.ts` (un tableau : méthode, chemin, rôles autorisés) |
+| Écrans et menu, avec leurs rôles | `apps/web/src/menu.ts` (un seul fichier) |
+| Protection d'une page | `<RouteRole chemin="…" />` dans `apps/web/src/App.tsx` (page « Accès refusé ») |
+
+Cacher un lien du menu ne protège rien : l'API refuse (403) et la page aussi.
+
+## Ajouter une route ou un écran
+
+1. **API** : montez la route derrière `exigerConnexion(auth)` puis `exigerRole(...)` avec les seuls rôles utiles. Toute route sans `exigerRole` est ouverte à tout utilisateur connecté : à ne faire que si c'est voulu (par exemple `/auth/me`).
+2. **Ajoutez une ligne** au tableau `ACCES` de `apps/api/src/acces.test.ts`. Un test compare ce tableau aux routes réellement enregistrées : une route oubliée fait échouer la CI.
+3. **Web** : ajoutez l'écran à `apps/web/src/menu.ts` avec ses rôles, puis une `<RouteRole>` autour de sa `<Route>`.
+4. Un test métier de la story vérifie ce que la route fait ; `acces.test.ts` ne vérifie que qui y a droit.
+
+## Ce que `acces.test.ts` vérifie, pour chaque route
+
+- `401` sans connexion, et avec un jeton invalide ;
+- `403` pour chaque rôle non autorisé (un compte qui n'a que ce rôle), et pour un compte qui les cumule tous sauf les rôles autorisés ;
+- `403 mot_de_passe_a_changer` tant que le mot de passe temporaire n'est pas remplacé (sauf `/auth/me`, `/auth/mot-de-passe`, `/auth/logout`) ;
+- un succès avec chacun des rôles autorisés ;
+- un administrateur seul est refusé partout où `administrateur` n'est pas dans les rôles autorisés.
+
+## Droits actuels
+
+| Route | Rôles |
+| --- | --- |
+| `GET /health` | public (sert aux sondes Docker) |
+| `POST /auth/login`, `POST /auth/logout` | public |
+| `GET /auth/me`, `PATCH /auth/mot-de-passe` | tout utilisateur connecté |
+| `GET /routes` | administrateur |
+| `GET /users`, `POST /users`, `PATCH /users/:id` | administrateur |
+
+| Écran | Rôles |
+| --- | --- |
+| `/` (accueil) | tout utilisateur connecté |
+| `/mot-de-passe` | tout utilisateur connecté |
+| `/admin/comptes` | administrateur |
+| `/test-pwa` | public (page de test de la caméra et du GPS sur téléphone, TS-03) |
+
+Page d'arrivée après la connexion (`pageAccueilPour`, dans `menu.ts`) : administrateur → `/admin/comptes` ; collecteur seul → `/collecte` quand cet écran existera, sinon `/` ; les autres → `/`. Si le mot de passe est temporaire, c'est `/mot-de-passe` d'abord.
+
+## Comptes : règles de l'API
+
+- Email en minuscules, unique (409 sinon). Au moins un rôle. Mot de passe de 8 à 72 caractères, et 72 **octets** au plus (limite de bcrypt : une lettre accentuée compte pour 2).
+- Un compte créé ou réinitialisé par un administrateur a `doitChangerMotDePasse = true` : tant qu'il n'a pas choisi son propre mot de passe, toute route sauf `/auth/me`, `/auth/mot-de-passe` et `/auth/logout` répond `403` avec le code `mot_de_passe_a_changer`. Les comptes du seed sont à `false`.
+- Pas de suppression : on désactive, car les campagnes gardent leur collecteur.
+- Garde-fous (409) : un administrateur ne peut ni se désactiver, ni retirer son propre rôle administrateur ; le dernier administrateur actif ne peut être ni désactivé ni rétrogradé.
+- `versionJeton` : entier porté par le compte et par le jeton de session. Il augmente à chaque changement ou réinitialisation de mot de passe, à chaque changement de rôles et à chaque désactivation ; un jeton d'une autre version est refusé (401). Quand on change son propre mot de passe, la session en cours reçoit un jeton neuf et reste ouverte, les autres tombent.

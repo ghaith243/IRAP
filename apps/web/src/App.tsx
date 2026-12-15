@@ -1,9 +1,13 @@
 import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { useAuth } from './auth/contexte';
 import { RouteProtegee } from './auth/RouteProtegee';
+import { RouteRole } from './auth/RouteRole';
+import { elementsVisibles } from './menu';
 import { Accueil } from './pages/Accueil';
+import { ChangerMotDePasse } from './pages/ChangerMotDePasse';
 import { Connexion } from './pages/Connexion';
 import { TestPwa } from './pages/TestPwa';
+import { Comptes } from './pages/admin/Comptes';
 
 function Entete() {
   const { utilisateur, deconnexion } = useAuth();
@@ -18,16 +22,19 @@ function Entete() {
     <header className="entete">
       <span className="marque">iRAP Médenine</span>
       <nav>
-        <NavLink to="/" end>
-          Accueil
-        </NavLink>
-        <NavLink to="/test-pwa">Test PWA</NavLink>
+        {/* Les entrées viennent de menu.ts : chacun ne voit que ce que ses rôles permettent. */}
+        {elementsVisibles(utilisateur?.roles ?? null).map((e) => (
+          <NavLink key={e.chemin} to={e.chemin} end={e.exact}>
+            {e.libelle}
+          </NavLink>
+        ))}
       </nav>
       {utilisateur && (
         <div className="utilisateur">
           <span>
             {utilisateur.nom} <span className="roles">({utilisateur.roles.join(', ')})</span>
           </span>
+          {!utilisateur.doitChangerMotDePasse && <NavLink to="/mot-de-passe">Mot de passe</NavLink>}
           <button type="button" onClick={quitter}>
             Déconnexion
           </button>
@@ -49,6 +56,11 @@ export function App() {
           {/* Tout le reste exige d'être connecté. */}
           <Route element={<RouteProtegee />}>
             <Route path="/" element={<Accueil />} />
+            <Route path="/mot-de-passe" element={<ChangerMotDePasse />} />
+            {/* Chaque écran réservé est aussi refusé (pas seulement caché du menu) : voir menu.ts. */}
+            <Route element={<RouteRole chemin="/admin/comptes" />}>
+              <Route path="/admin/comptes" element={<Comptes />} />
+            </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -14,7 +14,7 @@ export interface ContexteAuth {
   /** true tant qu'on ignore si une session existe (premier GET /auth/me). */
   chargement: boolean;
   /** Lève une ErreurApi si les identifiants sont refusés. */
-  connexion: (email: string, motDePasse: string) => Promise<void>;
+  connexion: (email: string, motDePasse: string) => Promise<Utilisateur>;
   deconnexion: () => Promise<void>;
 }
 

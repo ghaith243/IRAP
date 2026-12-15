@@ -1,0 +1,361 @@
+/**
+ * Préparation et collecte d'une campagne (US-106) : liste de contrôle, puis écran de collecte en paysage
+ * avec caméra, GPS, écran allumé, pause automatique en arrière-plan et confirmation de fin.
+ */
+import type { CampagneDetail } from '@irap/shared';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ErreurApi, appelApi } from '../api';
+import { gpsPrecis, toutEstPret } from '../collecte/controle';
+import { Declencheur, type PositionGps } from '../collecte/declencheur';
+import { VerrouEcran } from '../collecte/ecran';
+import { nombre, msVersKmh } from '../collecte/format';
+import { useBatterie, usePortrait } from '../collecte/hooks';
+import { cameraReelle, gpsReel, type SourceCamera, type SourceGps } from '../collecte/sources';
+
+type Etat = 'preparation' | 'en_cours' | 'pause';
+type CausePause = 'manuelle' | 'arriere_plan';
+
+const messageErreur = (e: unknown) => (e instanceof ErreurApi || e instanceof Error ? e.message : 'Erreur inattendue.');
+
+export function CollecteCampagne() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const portrait = usePortrait();
+  const batterie = useBatterie();
+
+  const [detail, setDetail] = useState<CampagneDetail | null>(null);
+  const [erreurChargement, setErreurChargement] = useState<string | null>(null);
+  const [etat, setEtat] = useState<Etat>('preparation');
+  const [cause, setCause] = useState<CausePause | null>(null);
+  const [fixe, setFixe] = useState(false);
+  const [brancheCochee, setBrancheCochee] = useState(false);
+  const [position, setPosition] = useState<PositionGps | null>(null);
+  const [erreurGps, setErreurGps] = useState<string | null>(null);
+  const [mesure, setMesure] = useState<{ photos: number; prochaineM: number | null }>({ photos: 0, prochaineM: null });
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [occupe, setOccupe] = useState(false);
+  const [confirmerArret, setConfirmerArret] = useState(false);
+  const [etaitEnCours, setEtaitEnCours] = useState(false);
+
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const etatRef = useRef<Etat>('preparation');
+  const declencheur = useRef<Declencheur | null>(null);
+  const camera = useRef<SourceCamera | null>(null);
+  const gps = useRef<SourceGps | null>(null);
+  const verrou = useRef(new VerrouEcran());
+
+  const changerEtat = useCallback((e: Etat) => {
+    etatRef.current = e;
+    setEtat(e);
+  }, []);
+
+  // Chargement de la campagne, de sa route et du réglage de précision.
+  useEffect(() => {
+    let actif = true;
+    appelApi<CampagneDetail>(`/campaigns/${id}`)
+      .then((d) => actif && setDetail(d))
+      .catch((e: unknown) => actif && setErreurChargement(e instanceof ErreurApi && e.statut === 404 ? 'Campagne introuvable.' : messageErreur(e)));
+    return () => {
+      actif = false;
+    };
+  }, [id]);
+
+  const surPosition = useCallback((pos: PositionGps) => {
+    setPosition(pos);
+    setErreurGps(null);
+    const d = declencheur.current;
+    if (!d || etatRef.current !== 'en_cours') return;
+    const r = d.ajouter(pos);
+    setMesure((m) => ({ photos: m.photos + (r.declenche ? 1 : 0), prochaineM: r.prochaineDansM }));
+  }, []);
+
+  // Le GPS tourne dès l'ouverture de la campagne : la liste de contrôle affiche sa précision en direct.
+  useEffect(() => {
+    if (!detail) return;
+    const source = gpsReel();
+    gps.current = source;
+    source.demarrer(surPosition, setErreurGps);
+    return () => {
+      source.arreter();
+      gps.current = null;
+    };
+  }, [detail, surPosition]);
+
+  // Pas de photo en portrait ni en pause : le déclencheur ne compte alors aucune distance.
+  useEffect(() => {
+    const d = declencheur.current;
+    if (!d) return;
+    if (etat === 'en_cours' && !portrait) d.reprendre();
+    else d.pause();
+  }, [etat, portrait]);
+
+  // Application en arrière-plan : pause automatique ; au retour, on reprend l'écran allumé.
+  useEffect(() => {
+    function surVisibilite() {
+      if (document.visibilityState === 'hidden') {
+        if (etatRef.current === 'en_cours') {
+          setCause('arriere_plan');
+          changerEtat('pause');
+        }
+      } else if (etatRef.current !== 'preparation') {
+        void verrou.current.redemander();
+      }
+    }
+    document.addEventListener('visibilitychange', surVisibilite);
+    return () => document.removeEventListener('visibilitychange', surVisibilite);
+  }, [changerEtat]);
+
+  // Tout couper si l'on quitte la page.
+  useEffect(() => {
+    const v = verrou.current;
+    return () => {
+      camera.current?.arreter();
+      void v.liberer();
+    };
+  }, []);
+
+  const precisionMaxM = detail?.precisionMaxM ?? 20;
+  const brancheAuto = batterie.disponible;
+  const branche = brancheAuto ? batterie.branche === true : brancheCochee;
+  const precisionOk = gpsPrecis(position?.precisionM ?? null, precisionMaxM);
+  const pret = toutEstPret({ fixe, precisionM: position?.precisionM ?? null, precisionMaxM, branche });
+
+  async function demarrer() {
+    if (!detail || !videoRef.current) return;
+    setErreur(null);
+    setOccupe(true);
+    const source = cameraReelle();
+    try {
+      await source.demarrer(videoRef.current);
+      camera.current = source;
+      await verrou.current.demander();
+      if (detail.campagne.statut === 'preparee') {
+        await appelApi(`/campaigns/${id}/statut`, { methode: 'PATCH', corps: { statut: 'en_cours' } });
+        setDetail({ ...detail, campagne: { ...detail.campagne, statut: 'en_cours' } });
+      }
+      declencheur.current = new Declencheur(detail.campagne.pasPhotoKm * 1000, detail.precisionMaxM);
+      setMesure({ photos: 0, prochaineM: null });
+      setCause(null);
+      changerEtat('en_cours');
+    } catch (e) {
+      source.arreter();
+      camera.current = null;
+      await verrou.current.liberer();
+      setErreur(messageErreur(e));
+    } finally {
+      setOccupe(false);
+    }
+  }
+
+  function mettreEnPause() {
+    setCause('manuelle');
+    changerEtat('pause');
+  }
+
+  async function reprendre() {
+    setErreur(null);
+    const source = camera.current;
+    if (source && !source.actif() && videoRef.current) {
+      try {
+        await source.demarrer(videoRef.current);
+      } catch (e) {
+        setErreur(messageErreur(e));
+        return;
+      }
+    }
+    await verrou.current.redemander();
+    setCause(null);
+    changerEtat('en_cours');
+  }
+
+  function demanderArret() {
+    setEtaitEnCours(etatRef.current === 'en_cours');
+    if (etatRef.current === 'en_cours') {
+      setCause('manuelle');
+      changerEtat('pause');
+    }
+    setConfirmerArret(true);
+  }
+
+  function annulerArret() {
+    setConfirmerArret(false);
+    if (etaitEnCours) void reprendre();
+  }
+
+  async function terminer(campagneTerminee: boolean) {
+    setErreur(null);
+    setOccupe(true);
+    try {
+      if (campagneTerminee) await appelApi(`/campaigns/${id}/statut`, { methode: 'PATCH', corps: { statut: 'terminee' } });
+      camera.current?.arreter();
+      camera.current = null;
+      await verrou.current.liberer();
+      declencheur.current = null;
+      navigate('/collecte', { replace: true });
+    } catch (e) {
+      setErreur(messageErreur(e));
+      setOccupe(false);
+    }
+  }
+
+  if (erreurChargement) {
+    return (
+      <section>
+        <h1>Collecte</h1>
+        <p className="alerte" role="alert">
+          {erreurChargement}
+        </p>
+        <Link to="/collecte">Retour à mes campagnes</Link>
+      </section>
+    );
+  }
+  if (!detail) return <p className="discret">Chargement…</p>;
+
+  const { campagne, route } = detail;
+  const enCollecte = etat !== 'preparation';
+  const vitesse = msVersKmh(position?.vitesseMs ?? null);
+
+  return (
+    <div className={enCollecte ? 'collecte-plein' : 'collecte-prep'}>
+      <video ref={videoRef} className={enCollecte ? 'collecte-video' : 'cache'} playsInline muted autoPlay />
+
+      {!enCollecte && (
+        <section>
+          <p>
+            <Link to="/collecte">← Mes campagnes</Link>
+          </p>
+          <h1>{route.nom}</h1>
+          <p className="discret">
+            {campagne.sens} · {new Date(campagne.date).toLocaleDateString('fr-FR')} · une photo tous les{' '}
+            {nombre(campagne.pasPhotoKm * 1000)} m
+            {campagne.vehicule && ` · ${campagne.vehicule}`}
+          </p>
+
+          <h2>Avant de démarrer</h2>
+          <ul className="controle">
+            <li>
+              <label>
+                <input type="checkbox" checked={fixe} onChange={(e) => setFixe(e.target.checked)} />
+                Téléphone fixé au pare-brise
+              </label>
+            </li>
+            <li>
+              <label>
+                <input type="checkbox" checked={precisionOk} readOnly disabled />
+                GPS précis{' '}
+                <span className="discret">
+                  (précision actuelle : {position ? `${nombre(position.precisionM)} m` : 'en attente de position'}, maximum{' '}
+                  {nombre(precisionMaxM)} m)
+                </span>
+              </label>
+              {erreurGps && (
+                <p className="alerte" role="alert">
+                  {erreurGps}
+                </p>
+              )}
+            </li>
+            <li>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={branche}
+                  disabled={brancheAuto}
+                  onChange={(e) => setBrancheCochee(e.target.checked)}
+                />
+                Téléphone branché{' '}
+                {brancheAuto && <span className="discret">(détecté automatiquement)</span>}
+              </label>
+            </li>
+          </ul>
+
+          {!window.isSecureContext && (
+            <p className="alerte">La caméra et le GPS exigent HTTPS : ouvrez l'application par son adresse sécurisée.</p>
+          )}
+          {erreur && (
+            <p className="alerte" role="alert">
+              {erreur}
+            </p>
+          )}
+          <button type="button" className="principal grand" disabled={!pret || occupe} onClick={demarrer}>
+            {occupe ? 'Démarrage…' : 'Démarrer la collecte'}
+          </button>
+        </section>
+      )}
+
+      {enCollecte && (
+        <>
+          <div className="collecte-hud">
+            <span className={position && !precisionOk ? 'hud-ko' : ''}>
+              GPS ±{nombre(position?.precisionM)} m
+            </span>
+            <span>{nombre(vitesse)} km/h</span>
+            <span>
+              <strong>{mesure.photos}</strong> photo{mesure.photos > 1 ? 's' : ''}
+            </span>
+            <span>
+              prochaine photo dans <strong>{nombre(mesure.prochaineM)}</strong> m
+            </span>
+            {erreurGps && <span className="hud-ko">{erreurGps}</span>}
+          </div>
+
+          <div className="collecte-boutons">
+            {etat === 'en_cours' && (
+              <button type="button" className="grand" onClick={mettreEnPause}>
+                Pause
+              </button>
+            )}
+            {etat === 'pause' && !confirmerArret && (
+              <button type="button" className="principal grand" onClick={reprendre}>
+                Reprendre
+              </button>
+            )}
+            <button type="button" className="danger grand" onClick={demanderArret}>
+              Arrêter
+            </button>
+          </div>
+
+          {etat === 'pause' && cause === 'arriere_plan' && !confirmerArret && (
+            <div className="collecte-voile" role="alertdialog" aria-label="Collecte en pause">
+              <p>Collecte en pause. Reprendre ?</p>
+              {erreur && <p className="alerte">{erreur}</p>}
+              <button type="button" className="principal grand" onClick={reprendre}>
+                Reprendre
+              </button>
+            </div>
+          )}
+
+          {confirmerArret && (
+            <div className="collecte-voile" role="alertdialog" aria-label="Fin de la collecte">
+              <p>La campagne est-elle terminée ?</p>
+              {erreur && (
+                <p className="alerte" role="alert">
+                  {erreur}
+                </p>
+              )}
+              <div className="collecte-choix">
+                <button type="button" className="principal grand" disabled={occupe} onClick={() => terminer(true)}>
+                  Oui
+                </button>
+                <button type="button" className="grand" disabled={occupe} onClick={() => terminer(false)}>
+                  Non
+                </button>
+                <button type="button" className="grand" disabled={occupe} onClick={annulerArret}>
+                  Annuler
+                </button>
+              </div>
+              <p className="discret">« Non » garde la campagne en cours : vous pourrez la reprendre plus tard.</p>
+            </div>
+          )}
+
+          {portrait && (
+            <div className="collecte-portrait" role="alert">
+              <p>Tournez le téléphone</p>
+              <p className="discret">La collecte est suspendue tant qu'il est en portrait : aucune photo n'est prise.</p>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

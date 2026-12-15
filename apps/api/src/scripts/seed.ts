@@ -32,7 +32,7 @@ async function main() {
 
   const route = await Route.findOneAndUpdate({ nom: demo.route.nom }, { $set: demo.route }, {
     upsert: true,
-    new: true,
+    returnDocument: 'after',
     runValidators: true,
   });
 

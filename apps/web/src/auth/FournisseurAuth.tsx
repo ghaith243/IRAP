@@ -27,6 +27,7 @@ export function FournisseurAuth({ children }: { children: ReactNode }) {
   const connexion = useCallback(async (email: string, motDePasse: string) => {
     const r = await appelApi<{ utilisateur: Utilisateur }>('/auth/login', { methode: 'POST', corps: { email, motDePasse } });
     setUtilisateur(r.utilisateur);
+    return r.utilisateur;
   }, []);
 
   const deconnexion = useCallback(async () => {

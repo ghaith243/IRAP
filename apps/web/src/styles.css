@@ -268,3 +268,156 @@ button:disabled {
 .connexion button {
   margin-top: 1rem;
 }
+
+/* Collecte (US-106) */
+.cache {
+  display: none;
+}
+
+.campagnes {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.campagnes li {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--bord);
+  border-radius: 8px;
+}
+
+.campagnes li > div {
+  flex: 1;
+}
+
+.statut {
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: var(--bleu-clair);
+  font-size: 0.85rem;
+}
+
+.statut-en_cours {
+  background: #fff3cd;
+}
+
+a.bouton {
+  display: inline-block;
+  padding: 0.6rem 1rem;
+  border-radius: 8px;
+  text-decoration: none;
+  border: 1px solid var(--bord);
+  color: var(--encre);
+}
+
+a.bouton.principal {
+  background: var(--bleu);
+  border-color: var(--bleu);
+  color: #fff;
+}
+
+.controle {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.controle label {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  font-size: 1.05rem;
+}
+
+.controle input[type='checkbox'] {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+button.grand {
+  min-height: 4rem;
+  min-width: 9rem;
+  padding: 0.75rem 1.5rem;
+  font-size: 1.25rem;
+}
+
+.collecte-plein {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #000;
+  color: #fff;
+}
+
+.collecte-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.collecte-hud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  padding: 0.5rem 1rem;
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+  background: rgba(0, 0, 0, 0.6);
+  font-size: 1.1rem;
+}
+
+.hud-ko {
+  color: #ff8a80;
+}
+
+.collecte-boutons {
+  position: absolute;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 1rem;
+}
+
+.collecte-voile,
+.collecte-portrait {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 2rem;
+  background: rgba(0, 0, 0, 0.85);
+  text-align: center;
+  font-size: 1.5rem;
+}
+
+.collecte-portrait {
+  background: #000;
+  z-index: 2;
+  font-size: 2rem;
+}
+
+.collecte-voile .alerte {
+  color: var(--encre);
+}
+
+.collecte-choix {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}

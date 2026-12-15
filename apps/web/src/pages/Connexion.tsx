@@ -13,7 +13,7 @@ export function Connexion() {
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
 
-  const retour = cheminDeRetour((lieu.state as { depuis?: unknown } | null)?.depuis);
+  const retour = cheminDeRetour((lieu.state as { depuis?: unknown } | null)?.depuis, utilisateur?.roles);
 
   if (!chargement && utilisateur) return <Navigate to={retour} replace />;
 
@@ -22,8 +22,8 @@ export function Connexion() {
     setErreur(null);
     setEnvoi(true);
     try {
-      await connexion(email, motDePasse);
-      navigate(retour, { replace: true });
+      const connecte = await connexion(email, motDePasse);
+      navigate(cheminDeRetour((lieu.state as { depuis?: unknown } | null)?.depuis, connecte.roles), { replace: true });
     } catch (err) {
       setErreur(err instanceof ErreurApi ? err.message : 'Une erreur inattendue est survenue.');
       setEnvoi(false);

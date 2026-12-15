@@ -21,4 +21,11 @@ describe('cheminDeRetour', () => {
   it('ne renvoie jamais vers la page de connexion elle-même', () => {
     expect(cheminDeRetour({ pathname: '/connexion' })).toBe('/');
   });
+
+  it('un collecteur sans page demandée arrive à la collecte, mais la page demandée garde la priorité', () => {
+    expect(cheminDeRetour(undefined, ['collecteur'])).toBe('/collecte');
+    expect(cheminDeRetour({ pathname: '/connexion' }, ['collecteur'])).toBe('/collecte');
+    expect(cheminDeRetour({ pathname: '//pirate.example' }, ['collecteur'])).toBe('/collecte');
+    expect(cheminDeRetour({ pathname: '/test-pwa' }, ['collecteur'])).toBe('/test-pwa');
+  });
 });

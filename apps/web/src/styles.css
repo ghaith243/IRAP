@@ -22,6 +22,7 @@ body {
 
 .entete {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -52,7 +53,7 @@ body {
 }
 
 .contenu {
-  max-width: 900px;
+  max-width: 1100px;
   margin: 0 auto;
   padding: 1rem;
 }
@@ -491,4 +492,135 @@ a.bouton.principal {
   padding: 0.75rem 0.75rem 0.75rem 2rem;
   border-left: 4px solid var(--ko);
   background: #fdf0ef;
+}
+
+/* Affichage sur téléphone (sous 700 px) */
+.menu-bouton,
+.lien-mobile {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .contenu {
+    padding: 0.75rem;
+  }
+
+  /* En-tête : marque, bouton ☰ et Déconnexion sur une ligne ; le menu s'ouvre dessous. */
+  .entete {
+    gap: 0.5rem 0.75rem;
+  }
+
+  .menu-bouton {
+    display: inline-block;
+    order: 2;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0.25rem 0.6rem;
+    font-size: 1.4rem;
+    line-height: 1;
+  }
+
+  .entete .utilisateur {
+    order: 3;
+  }
+
+  .entete .nom-utilisateur,
+  .entete .lien-bureau {
+    display: none;
+  }
+
+  .lien-mobile {
+    display: inline;
+  }
+
+  .entete nav {
+    display: none;
+    order: 4;
+    width: 100%;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .entete nav.ouvert {
+    display: flex;
+  }
+
+  .entete nav a {
+    padding: 0.75rem 0.25rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
+    opacity: 1;
+  }
+
+  /* Tableaux : chaque ligne devient une carte « libellé : valeur ». */
+  .tableau-cartes,
+  .tableau-cartes tbody,
+  .tableau-cartes tr,
+  .tableau-cartes td {
+    display: block;
+    width: 100%;
+  }
+
+  .tableau-cartes thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .tableau-cartes tr {
+    margin-bottom: 0.75rem;
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--bord);
+    border-radius: 8px;
+    background: #fff;
+  }
+
+  .tableau-cartes td,
+  .comptes.tableau-cartes th,
+  .comptes.tableau-cartes td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.4rem 0;
+    border-bottom: 1px solid #eef1f4;
+    text-align: right;
+  }
+
+  .tableau-cartes td:last-child {
+    border-bottom: 0;
+  }
+
+  .tableau-cartes td::before {
+    content: attr(data-libelle);
+    flex: 0 0 40%;
+    font-weight: 600;
+    text-align: left;
+  }
+
+  .tableau-cartes td.actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .tableau-cartes td.actions::before {
+    content: none;
+  }
+
+  .tableau-troncons input:not([type='checkbox']) {
+    width: 7rem;
+  }
+
+  .deux-colonnes {
+    grid-template-columns: 1fr;
+  }
+
+  .formulaire-compte {
+    max-width: 100%;
+  }
+
+  .carte {
+    height: 280px !important;
+  }
 }

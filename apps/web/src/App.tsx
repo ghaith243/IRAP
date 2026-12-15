@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { useAuth } from './auth/contexte';
 import { RouteProtegee } from './auth/RouteProtegee';
@@ -15,8 +16,11 @@ import { Routes as PageRoutes } from './pages/admin/Routes';
 function Entete() {
   const { utilisateur, deconnexion } = useAuth();
   const navigate = useNavigate();
+  // Sous 700 px, le menu se replie derrière le bouton ☰ (voir styles.css).
+  const [ouvert, setOuvert] = useState(false);
 
   async function quitter() {
+    setOuvert(false);
     await deconnexion();
     navigate('/connexion', { replace: true });
   }
@@ -24,20 +28,39 @@ function Entete() {
   return (
     <header className="entete">
       <span className="marque">iRAP Médenine</span>
-      <nav>
+      <button
+        type="button"
+        className="menu-bouton"
+        aria-label="Menu"
+        aria-expanded={ouvert}
+        aria-controls="menu-principal"
+        onClick={() => setOuvert((o) => !o)}
+      >
+        ☰
+      </button>
+      <nav id="menu-principal" className={ouvert ? 'ouvert' : undefined}>
         {/* Les entrées viennent de menu.ts : chacun ne voit que ce que ses rôles permettent. */}
         {elementsVisibles(utilisateur?.roles ?? null).map((e) => (
-          <NavLink key={e.chemin} to={e.chemin} end={e.exact}>
+          <NavLink key={e.chemin} to={e.chemin} end={e.exact} onClick={() => setOuvert(false)}>
             {e.libelle}
           </NavLink>
         ))}
+        {utilisateur && !utilisateur.doitChangerMotDePasse && (
+          <NavLink to="/mot-de-passe" className="lien-mobile" onClick={() => setOuvert(false)}>
+            Mot de passe
+          </NavLink>
+        )}
       </nav>
       {utilisateur && (
         <div className="utilisateur">
-          <span>
+          <span className="nom-utilisateur">
             {utilisateur.nom} <span className="roles">({utilisateur.roles.join(', ')})</span>
           </span>
-          {!utilisateur.doitChangerMotDePasse && <NavLink to="/mot-de-passe">Mot de passe</NavLink>}
+          {!utilisateur.doitChangerMotDePasse && (
+            <NavLink to="/mot-de-passe" className="lien-bureau">
+              Mot de passe
+            </NavLink>
+          )}
           <button type="button" onClick={quitter}>
             Déconnexion
           </button>

@@ -248,7 +248,7 @@ export function Comptes() {
       {comptes?.length === 0 && <p className="discret">Aucun compte ne correspond à ces filtres.</p>}
       {comptes && comptes.length > 0 && (
         <div className="defile">
-          <table className="comptes">
+          <table className="comptes tableau-cartes">
             <thead>
               <tr>
                 <th>Nom</th>
@@ -262,14 +262,14 @@ export function Comptes() {
             <tbody>
               {comptes.map((c) => (
                 <tr key={c.id} className={c.actif ? undefined : 'inactif'}>
-                  <td>{c.nom}</td>
-                  <td>{c.email}</td>
-                  <td>{c.roles.map((r) => LIBELLE_ROLE[r]).join(', ')}</td>
-                  <td>
+                  <td data-libelle="Nom">{c.nom}</td>
+                  <td data-libelle="Email">{c.email}</td>
+                  <td data-libelle="Rôles">{c.roles.map((r) => LIBELLE_ROLE[r]).join(', ')}</td>
+                  <td data-libelle="Statut">
                     {c.actif ? 'Actif' : 'Désactivé'}
                     {c.doitChangerMotDePasse && <span className="discret"> · mot de passe temporaire</span>}
                   </td>
-                  <td>{dateFr(c.derniereConnexion)}</td>
+                  <td data-libelle="Dernière connexion">{dateFr(c.derniereConnexion)}</td>
                   <td className="actions">
                     <button type="button" onClick={() => setFormulaire(c)}>
                       Modifier

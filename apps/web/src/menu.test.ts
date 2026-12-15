@@ -9,8 +9,8 @@ describe('elementsVisibles', () => {
     expect(chemins(null)).toEqual(['/test-pwa']);
   });
 
-  it('l’administrateur voit les comptes', () => {
-    expect(chemins(['administrateur'])).toContain('/admin/comptes');
+  it('l’administrateur voit les comptes et les routes', () => {
+    expect(chemins(['administrateur'])).toEqual(['/', '/admin/comptes', '/admin/routes', '/test-pwa']);
   });
 
   it('les autres rôles ne voient pas les comptes, mais voient l’accueil', () => {
@@ -32,6 +32,10 @@ describe('peutAcceder et rolesRequis', () => {
   it('chaque écran a un chemin unique', () => {
     const tous = ELEMENTS_MENU.map((e) => e.chemin);
     expect(new Set(tous).size).toBe(tous.length);
+  });
+
+  it('les routes (écriture) sont réservées à l’administrateur', () => {
+    expect(rolesRequis('/admin/routes')).toEqual(['administrateur']);
   });
 
   it('les comptes sont réservés à l’administrateur', () => {

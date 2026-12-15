@@ -8,6 +8,9 @@ import { ChangerMotDePasse } from './pages/ChangerMotDePasse';
 import { Connexion } from './pages/Connexion';
 import { TestPwa } from './pages/TestPwa';
 import { Comptes } from './pages/admin/Comptes';
+import { FicheRoute } from './pages/admin/FicheRoute';
+import { NouvelleRoute } from './pages/admin/NouvelleRoute';
+import { Routes as PageRoutes } from './pages/admin/Routes';
 
 function Entete() {
   const { utilisateur, deconnexion } = useAuth();
@@ -60,6 +63,11 @@ export function App() {
             {/* Chaque écran réservé est aussi refusé (pas seulement caché du menu) : voir menu.ts. */}
             <Route element={<RouteRole chemin="/admin/comptes" />}>
               <Route path="/admin/comptes" element={<Comptes />} />
+            </Route>
+            <Route element={<RouteRole chemin="/admin/routes" />}>
+              <Route path="/admin/routes" element={<PageRoutes />} />
+              <Route path="/admin/routes/nouvelle" element={<NouvelleRoute />} />
+              <Route path="/admin/routes/:id" element={<FicheRoute />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

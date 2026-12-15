@@ -350,3 +350,103 @@ button:disabled {
   font-size: 1.25rem;
   letter-spacing: 0.05em;
 }
+
+/* Routes (US-103) */
+a.bouton,
+button.bouton {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--bord);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--encre);
+  text-decoration: none;
+  font: inherit;
+}
+
+a.bouton.principal {
+  border-color: var(--bleu);
+  background: var(--bleu);
+  color: #fff;
+}
+
+.carte {
+  width: 100%;
+  margin: 0.75rem 0;
+  border: 1px solid var(--bord);
+  border-radius: 8px;
+  z-index: 0;
+}
+
+.badge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.badge-demo {
+  background: var(--bleu-clair);
+  color: var(--bleu);
+}
+
+.badge-alerte {
+  background: #fdf0ef;
+  color: var(--ko);
+  border: 1px solid var(--ko);
+}
+
+.zone-depot {
+  padding: 1.25rem;
+  border: 2px dashed var(--bord);
+  border-radius: 8px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.zone-depot p {
+  margin: 0.2rem 0;
+}
+
+.zone-depot.survol,
+.zone-depot:focus-visible {
+  border-color: var(--bleu);
+  background: var(--bleu-clair);
+}
+
+.formulaire-large {
+  max-width: 100%;
+}
+
+.deux-colonnes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.deux-colonnes input {
+  width: 100%;
+}
+
+.ecart-ok {
+  padding: 0.75rem;
+  border-left: 4px solid var(--ok);
+  background: #eef8f0;
+}
+
+.fiche-infos {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+}
+
+.fiche-infos dt {
+  font-weight: 600;
+}
+
+.fiche-infos dd {
+  margin: 0;
+}

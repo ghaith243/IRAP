@@ -25,6 +25,8 @@ export interface ElementMenu {
 export const ELEMENTS_MENU: readonly ElementMenu[] = [
   { chemin: '/', libelle: 'Accueil', exact: true },
   { chemin: '/admin/comptes', libelle: 'Comptes', roles: ['administrateur'] },
+  // Couvre aussi /admin/routes/nouvelle et /admin/routes/:id.
+  { chemin: '/admin/routes', libelle: 'Routes', roles: ['administrateur'] },
   { chemin: '/test-pwa', libelle: 'Test PWA', publique: true },
   { chemin: '/mot-de-passe', libelle: 'Mot de passe', horsMenu: true },
 ];

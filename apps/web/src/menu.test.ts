@@ -9,8 +9,8 @@ describe('elementsVisibles', () => {
     expect(chemins(null)).toEqual(['/test-pwa']);
   });
 
-  it('l’administrateur voit les comptes et les routes, mais pas la collecte', () => {
-    expect(chemins(['administrateur'])).toEqual(['/', '/admin/comptes', '/admin/routes', '/test-pwa']);
+  it('l’administrateur voit les comptes, les routes et les campagnes, mais pas la collecte', () => {
+    expect(chemins(['administrateur'])).toEqual(['/', '/admin/comptes', '/admin/routes', '/admin/campagnes', '/test-pwa']);
   });
 
   it('le collecteur voit la collecte, mais ni les comptes ni les routes', () => {
@@ -24,7 +24,7 @@ describe('elementsVisibles', () => {
   });
 
   it('les rôles se cumulent : un seul rôle en commun suffit', () => {
-    expect(chemins(['collecteur', 'administrateur'])).toEqual(['/', '/collecte', '/admin/comptes', '/admin/routes', '/test-pwa']);
+    expect(chemins(['collecteur', 'administrateur'])).toEqual(['/', '/collecte', '/admin/comptes', '/admin/routes', '/admin/campagnes', '/test-pwa']);
   });
 
   it('n’affiche pas les écrans hors menu', () => {
@@ -50,6 +50,13 @@ describe('peutAcceder et rolesRequis', () => {
     expect(peutAcceder(collecte, ['administrateur'])).toBe(false);
     expect(peutAcceder(collecte, ['valideur', 'consultant'])).toBe(false);
     expect(peutAcceder(collecte, null)).toBe(false);
+  });
+
+  it('les campagnes (liste, création, fiche) sont réservées à l’administrateur', () => {
+    expect(rolesRequis('/admin/campagnes')).toEqual(['administrateur']);
+    const campagnes = ELEMENTS_MENU.find((e) => e.chemin === '/admin/campagnes')!;
+    expect(peutAcceder(campagnes, ['collecteur', 'valideur', 'consultant'])).toBe(false);
+    expect(peutAcceder(campagnes, ['administrateur'])).toBe(true);
   });
 
   it('les comptes sont réservés à l’administrateur', () => {

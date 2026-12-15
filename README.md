@@ -19,7 +19,7 @@ Ce dépôt contient la **base du sprint 0** :
 
 ## Prérequis (Windows)
 
-- **Node.js 20 ou plus** : `node -v`
+- **Node.js 20.19 ou plus** : `node --version` doit afficher `v20.19.0` ou plus (le pilote MongoDB l'exige). Sinon, installez la dernière version LTS depuis https://nodejs.org
 - **Docker Desktop** démarré (icône de la baleine dans la barre des tâches) : `docker -v`
 - **Python 3.11 ou plus** : `py --version`
 - **Git** et un compte GitHub
@@ -33,11 +33,19 @@ Dans PowerShell, depuis le dossier du projet :
 
 ```powershell
 Copy-Item .env.example .env
-notepad .env          # changez SEED_ADMIN_PASSWORD (8 caractères minimum)
+notepad .env          # changez SEED_ADMIN_PASSWORD (8 caractères minimum) et JWT_SECRET (voir ci-dessous)
 npm install
 ```
 
 Le fichier `.env` contient vos réglages et secrets locaux. Il n'est jamais envoyé sur GitHub.
+
+**JWT_SECRET est obligatoire** : c'est la clé qui signe les sessions de connexion. L'API refuse de démarrer (avec un message clair) s'il manque, s'il fait moins de 32 caractères ou s'il commence encore par « remplacez-moi ». Les commandes `docker compose` qui ne lancent pas l'API, comme `docker compose up -d mongo`, fonctionnent sans lui. Générez-le avec cette commande et collez le résultat dans `.env` :
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```
+
+Ne le partagez avec personne et ne le versionnez jamais. Si vous aviez déjà un `.env`, ajoutez-y `JWT_SECRET` (voir `.env.example`).
 
 ## 2. Tout lancer avec Docker
 
@@ -57,7 +65,7 @@ Dans un second terminal, remplissez la base avec les données de démonstration 
 docker compose exec api npm run seed
 ```
 
-Rechargez http://localhost:8080 : les trois services doivent être « ok » et la route « RN1 (démo) » apparaît.
+Rechargez http://localhost:8080 et connectez-vous avec `admin@irap.local` et le mot de passe `SEED_ADMIN_PASSWORD` de votre `.env` : les trois services doivent être « ok » et la route « RN1 (démo) » apparaît.
 Pour tout arrêter : `Ctrl+C`, puis `docker compose down`. Ajoutez `-v` pour effacer aussi la base.
 
 ## 3. Développer, avec rechargement à chaud

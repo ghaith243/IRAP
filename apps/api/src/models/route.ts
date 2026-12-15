@@ -30,11 +30,11 @@ const routeSchema = new Schema(
 
 routeSchema.index({ trace: '2dsphere' });
 
-routeSchema.pre('validate', function (next) {
+// Mongoose 9 ne passe plus `next` aux hooks : le hook se termine simplement.
+routeSchema.pre('validate', function () {
   if (this.pkFin <= this.pkDebut) {
     this.invalidate('pkFin', 'Le PK de fin doit être supérieur au PK de début');
   }
-  next();
 });
 
 export type RouteDoc = InferSchemaType<typeof routeSchema>;

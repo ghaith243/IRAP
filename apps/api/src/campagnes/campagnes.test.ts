@@ -119,7 +119,15 @@ describe('GET /campaigns/:id', () => {
     const res = await request(app).get(`/api/v1/campaigns/${c._id}`).set('Cookie', cookie);
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
-      campagne: { id: String(c._id), sens: 'aller', date: '2026-12-20T08:00:00.000Z', vehicule: 'Duster', pasPhotoKm: 0.05, statut: 'preparee' },
+      campagne: {
+        id: String(c._id),
+        sens: 'aller',
+        date: '2026-12-20T08:00:00.000Z',
+        vehicule: 'Duster',
+        pasPhotoKm: 0.05,
+        statut: 'preparee',
+        collecteur: { id: String(u._id), nom: 'moi@irap.local' },
+      },
       route: {
         id: String(r._id),
         nom: 'RN-test',
@@ -127,7 +135,10 @@ describe('GET /campaigns/:id', () => {
         pkDebut: 0,
         pkFin: 5,
         trace: { type: 'LineString', coordinates: [[10.5, 33.3], [10.6, 33.4]] },
+        tronconsComplets: false,
       },
+      avancement: { photosRecues: 0, photosAttendues: 101 },
+      transitionsPossibles: ['en_cours'],
       precisionMaxM: 20,
     });
     const cree = await Parametre.findOne({ cle: CLE_PRECISION_MAX }).lean();
@@ -232,7 +243,7 @@ describe('PATCH /campaigns/:id/statut', () => {
       const res = await patch(cookie, c._id, { statut: vers });
       expect(res.status, `${de} → ${vers}`).toBe(409);
       expect(res.body.code).toBe('transition_interdite');
-      expect(res.body.details).toEqual({ de, vers });
+      expect(res.body.details).toEqual({ de, vers, possibles: ({ preparee: ['en_cours'], en_cours: ['terminee'] } as Record<string, string[]>)[de] ?? [] });
       expect((await Campaign.findById(c._id).lean())?.statut).toBe(de);
     }
   });
@@ -255,23 +266,26 @@ describe('PATCH /campaigns/:id/statut', () => {
     }
   });
 
-  it('l’administrateur seul ne change pas le statut (403, rien ne bouge) : ses changements viendront avec US-105', async () => {
+  it('l’administrateur seul ne démarre pas une collecte : 409 avec aucune transition possible, rien ne bouge', async () => {
     const r = await route();
     const { u } = await utilisateur('moi@irap.local', ['collecteur']);
     const { cookie } = await utilisateur('admin@irap.local', ['administrateur']);
     const c = await campagne(u._id, r);
-    expect((await patch(cookie, c._id, { statut: 'en_cours' })).status).toBe(403);
+    const res = await patch(cookie, c._id, { statut: 'en_cours' });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('transition_interdite');
+    expect(res.body.details).toEqual({ de: 'preparee', vers: 'en_cours', possibles: [] });
     expect((await Campaign.findById(c._id).lean())?.statut).toBe('preparee');
   });
 
-  it('un administrateur qui a aussi le rôle collecteur change le statut de ses campagnes, pas de celles des autres', async () => {
+  it('un administrateur qui a aussi le rôle collecteur change le statut de SES campagnes ; pour les autres, seule la réouverture lui est permise', async () => {
     const r = await route();
     const { u: autre } = await utilisateur('autre@irap.local', ['collecteur']);
     const { u: moi, cookie } = await utilisateur('double@irap.local', ['collecteur', 'administrateur']);
     const sienne = await campagne(moi._id, r);
     const pasSienne = await campagne(autre._id, r);
     expect((await patch(cookie, sienne._id, { statut: 'en_cours' })).status).toBe(200);
-    expect((await patch(cookie, pasSienne._id, { statut: 'en_cours' })).status).toBe(404);
+    expect((await patch(cookie, pasSienne._id, { statut: 'en_cours' })).status).toBe(409);
     expect((await Campaign.findById(pasSienne._id).lean())?.statut).toBe('preparee');
   });
 });

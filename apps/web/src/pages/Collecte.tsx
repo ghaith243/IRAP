@@ -3,14 +3,8 @@ import type { CampagneResume } from '@irap/shared';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { appelApi } from '../api';
+import { LIBELLE_STATUT } from '../campagnes/libelles';
 import { nombre } from '../collecte/format';
-
-export const LIBELLE_STATUT: Record<string, string> = {
-  preparee: 'Préparée',
-  en_cours: 'En cours',
-  terminee: 'Terminée',
-  validee: 'Validée',
-};
 
 export function Collecte() {
   const [campagnes, setCampagnes] = useState<CampagneResume[] | null>(null);

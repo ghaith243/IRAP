@@ -46,7 +46,8 @@ Cacher un lien du menu ne protège rien : l'API refuse (403) et la page aussi.
 | `GET /users`, `POST /users`, `PATCH /users/:id` | administrateur |
 | `GET /campaigns` | collecteur ou administrateur (voir ci-dessous) |
 | `GET /campaigns/:id` | collecteur ou administrateur (voir ci-dessous) |
-| `PATCH /campaigns/:id/statut` | collecteur seulement, sur ses propres campagnes |
+| `POST /campaigns`, `PATCH /campaigns/:id`, `DELETE /campaigns/:id` | administrateur |
+| `PATCH /campaigns/:id/statut` | collecteur (ses campagnes) ou administrateur, selon la transition (voir ci-dessous) |
 
 | Écran | Rôles |
 | --- | --- |
@@ -55,17 +56,27 @@ Cacher un lien du menu ne protège rien : l'API refuse (403) et la page aussi.
 | `/admin/comptes` | administrateur |
 | `/admin/routes`, `/admin/routes/nouvelle`, `/admin/routes/:id` | administrateur |
 | `/collecte`, `/collecte/:id`, `/collecte/:id/photos` (« Mes photos ») | collecteur seulement |
+| `/admin/campagnes`, `/admin/campagnes/nouvelle`, `/admin/campagnes/:id` | administrateur |
 | `/test-pwa` | public (page de test de la caméra et du GPS sur téléphone, TS-03) |
 
 Page d'arrivée après la connexion (`pageAccueilPour`, dans `menu.ts`) : tout compte qui a le rôle collecteur → `/collecte` (même s'il est aussi administrateur) ; administrateur sans ce rôle → `/admin/comptes` ; les autres → `/`. Si le mot de passe est temporaire, c'est `/mot-de-passe` d'abord. Une page demandée avant la connexion garde la priorité.
 
-## Campagnes (US-106) : qui voit et change quoi
+## Campagnes (US-105, US-106) : qui voit et change quoi
 
-L'administrateur **gère** les campagnes mais **ne collecte pas** : un administrateur sans le rôle `collecteur` n'a pas « Collecte » dans le menu, reçoit « Accès refusé » sur `/collecte` et un `403` sur `PATCH /campaigns/:id/statut`.
+L'administrateur **gère** les campagnes mais **ne collecte pas** : un administrateur sans le rôle `collecteur` n'a pas « Collecte » dans le menu et reçoit « Accès refusé » sur `/collecte`.
 
-- `GET /campaigns` : un collecteur reçoit **ses** campagnes `preparee` ou `en_cours` (la liste de l'écran de collecte) ; un administrateur sans le rôle collecteur reçoit **toutes** les campagnes, tous statuts (pour les gérer). Un compte qui cumule les deux rôles reçoit la liste de collecte : ses campagnes préparées ou en cours.
-- `GET /campaigns/:id` : un collecteur lit **les siennes** seulement (`404` sinon, pour ne pas révéler l'existence d'une campagne d'un autre) ; un administrateur les lit **toutes**.
-- `PATCH /campaigns/:id/statut` : collecteur seulement, sur **ses** campagnes (`404` sinon) : `preparee → en_cours`, `en_cours → terminee`. Les changements de statut par l'administrateur viendront avec US-105.
+- `GET /campaigns` : un collecteur reçoit **ses** campagnes `preparee` ou `en_cours` (la liste de l'écran de collecte) ; un administrateur sans le rôle collecteur reçoit **toutes** les campagnes, tous statuts, avec leur avancement (photos reçues / attendues) et les filtres `statut`, `route` et `collecteur`. Un compte qui cumule les deux rôles reçoit par défaut la liste de collecte ; `?vue=gestion` (administrateur seulement, 403 sinon) lui donne la liste de gestion : c'est ce que demande l'écran `/admin/campagnes`.
+- `GET /campaigns/:id` : un collecteur lit **les siennes** seulement (`404` sinon, pour ne pas révéler l'existence d'une campagne d'un autre) ; un administrateur les lit **toutes**. La réponse contient l'avancement et les `transitionsPossibles` de l'utilisateur connecté.
+- `POST /campaigns`, `PATCH /campaigns/:id`, `DELETE /campaigns/:id` : administrateur. Le collecteur doit être un compte actif qui a le rôle collecteur (400 sinon). Modification : tous les champs tant que la campagne est `preparee`, ensuite seulement `vehicule` (409). Suppression : seulement `preparee` et sans photo (409).
+- `PATCH /campaigns/:id/statut` : le tableau des transitions est dans `packages/shared` (`TRANSITIONS_STATUT`) et sert à l'API comme à l'écran. Une transition interdite renvoie `409` avec les transitions possibles dans `details.possibles`.
+
+| Transition | Qui |
+| --- | --- |
+| `preparee → en_cours`, `en_cours → terminee` | le collecteur, sur **ses** campagnes |
+| `terminee → en_cours` (rouvrir une collecte incomplète) | l'administrateur |
+| `terminee → validee` | personne pour l'instant (validation, F2) |
+
+Un administrateur qui a aussi le rôle collecteur a les deux séries : les transitions du collecteur sur ses campagnes, la réouverture sur toutes.
 
 ## Comptes : règles de l'API
 

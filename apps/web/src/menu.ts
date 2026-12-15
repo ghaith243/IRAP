@@ -30,6 +30,8 @@ export const ELEMENTS_MENU: readonly ElementMenu[] = [
   { chemin: '/admin/comptes', libelle: 'Comptes', roles: ['administrateur'] },
   // Couvre aussi /admin/routes/nouvelle et /admin/routes/:id.
   { chemin: '/admin/routes', libelle: 'Routes', roles: ['administrateur'] },
+  // Couvre aussi /admin/campagnes/nouvelle et /admin/campagnes/:id.
+  { chemin: '/admin/campagnes', libelle: 'Campagnes', roles: ['administrateur'] },
   { chemin: '/test-pwa', libelle: 'Test PWA', publique: true },
   { chemin: '/mot-de-passe', libelle: 'Mot de passe', horsMenu: true },
 ];

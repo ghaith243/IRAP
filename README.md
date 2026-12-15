@@ -39,7 +39,7 @@ npm install
 
 Le fichier `.env` contient vos réglages et secrets locaux. Il n'est jamais envoyé sur GitHub.
 
-**JWT_SECRET est obligatoire** : c'est la clé qui signe les sessions de connexion. L'API refuse de démarrer, et `docker compose` aussi, s'il manque, s'il fait moins de 32 caractères ou s'il commence encore par « remplacez-moi ». Générez-le avec cette commande et collez le résultat dans `.env` :
+**JWT_SECRET est obligatoire** : c'est la clé qui signe les sessions de connexion. L'API refuse de démarrer (avec un message clair) s'il manque, s'il fait moins de 32 caractères ou s'il commence encore par « remplacez-moi ». Les commandes `docker compose` qui ne lancent pas l'API, comme `docker compose up -d mongo`, fonctionnent sans lui. Générez-le avec cette commande et collez le résultat dans `.env` :
 
 ```powershell
 node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"

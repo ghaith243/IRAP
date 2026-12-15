@@ -258,6 +258,23 @@ describe('exigerRole', () => {
     expect((await request(appRoles()).get('/admin')).status).toBe(401);
   });
 
+  it('utilise les rôles relus en base, pas ceux du jeton : un rôle retiré agit tout de suite', async () => {
+    const u = await creerUtilisateur({ roles: ['administrateur'] });
+    const app = express();
+    app.get('/admin', exigerConnexion(auth), exigerRole('administrateur'), (_req, res) => res.json({ ok: true }));
+    // Le jeton annonce « administrateur » et reste valide ; seule la base change.
+    const cookie = `${NOM_COOKIE}=${await creerJeton(auth, { id: String(u._id), roles: ['administrateur'] })}`;
+    expect((await request(app).get('/admin').set('Cookie', cookie)).status).toBe(200);
+
+    await User.updateOne({ _id: u._id }, { roles: ['consultant'] });
+    expect((await request(app).get('/admin').set('Cookie', cookie)).status).toBe(403);
+
+    // Et inversement : un rôle ajouté en base agit tout de suite, même si le jeton ne le contient pas.
+    const jetonConsultant = `${NOM_COOKIE}=${await creerJeton(auth, { id: String(u._id), roles: ['consultant'] })}`;
+    await User.updateOne({ _id: u._id }, { roles: ['administrateur'] });
+    expect((await request(app).get('/admin').set('Cookie', jetonConsultant)).status).toBe(200);
+  });
+
   it('accepte un utilisateur qui cumule plusieurs rôles dès qu’un seul correspond', async () => {
     const cookie = await cookiePour(['consultant', 'valideur'], 'm@irap.local');
     expect((await request(appRoles()).get('/terrain').set('Cookie', cookie)).status).toBe(200);

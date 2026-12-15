@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cheminDeRetour } from './retour';
+import { cheminDeRetour, destinationApresConnexion } from './retour';
 
 describe('cheminDeRetour', () => {
   it('renvoie la page demandée, avec sa recherche et son ancre', () => {
@@ -21,11 +21,34 @@ describe('cheminDeRetour', () => {
   it('ne renvoie jamais vers la page de connexion elle-même', () => {
     expect(cheminDeRetour({ pathname: '/connexion' })).toBe('/');
   });
+});
 
-  it('un collecteur sans page demandée arrive à la collecte, mais la page demandée garde la priorité', () => {
-    expect(cheminDeRetour(undefined, ['collecteur'])).toBe('/collecte');
-    expect(cheminDeRetour({ pathname: '/connexion' }, ['collecteur'])).toBe('/collecte');
-    expect(cheminDeRetour({ pathname: '//pirate.example' }, ['collecteur'])).toBe('/collecte');
-    expect(cheminDeRetour({ pathname: '/test-pwa' }, ['collecteur'])).toBe('/test-pwa');
+describe('destinationApresConnexion', () => {
+  const admin = { roles: ['administrateur' as const], doitChangerMotDePasse: false };
+  const collecteur = { roles: ['collecteur' as const], doitChangerMotDePasse: false };
+
+  it('envoie d’abord changer le mot de passe temporaire, quelle que soit la page demandée', () => {
+    expect(destinationApresConnexion({ pathname: '/admin/comptes' }, { ...admin, doitChangerMotDePasse: true })).toBe('/mot-de-passe');
+  });
+
+  it('renvoie la page demandée avant la connexion', () => {
+    expect(destinationApresConnexion({ pathname: '/test-pwa' }, collecteur)).toBe('/test-pwa');
+    expect(destinationApresConnexion({ pathname: '/admin/comptes', search: '?actif=true' }, admin)).toBe('/admin/comptes?actif=true');
+  });
+
+  it('sans page demandée : collecteur → /collecte (même administrateur), administrateur seul → /admin/comptes, autres → /', () => {
+    expect(destinationApresConnexion(undefined, collecteur)).toBe('/collecte');
+    expect(destinationApresConnexion(undefined, { roles: ['collecteur', 'administrateur'], doitChangerMotDePasse: false })).toBe('/collecte');
+    expect(destinationApresConnexion(undefined, admin)).toBe('/admin/comptes');
+    expect(destinationApresConnexion(null, { roles: ['valideur'], doitChangerMotDePasse: false })).toBe('/');
+  });
+
+  it('une demande qui est une adresse extérieure ou /connexion comme page demandée arrive quand même à sa page d’arrivée', () => {
+    expect(destinationApresConnexion({ pathname: '/connexion' }, collecteur)).toBe('/collecte');
+    expect(destinationApresConnexion({ pathname: '//pirate.example' }, collecteur)).toBe('/collecte');
+  });
+
+  it('un collecteur dont le mot de passe est temporaire va d’abord le changer', () => {
+    expect(destinationApresConnexion(undefined, { ...collecteur, doitChangerMotDePasse: true })).toBe('/mot-de-passe');
   });
 });

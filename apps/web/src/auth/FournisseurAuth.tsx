@@ -40,7 +40,7 @@ export function FournisseurAuth({ children }: { children: ReactNode }) {
   }, []);
 
   const valeur = useMemo<ContexteAuth>(
-    () => ({ utilisateur, chargement, connexion, deconnexion }),
+    () => ({ utilisateur, chargement, connexion, deconnexion, remplacerUtilisateur: setUtilisateur }),
     [utilisateur, chargement, connexion, deconnexion],
   );
   return <Auth.Provider value={valeur}>{children}</Auth.Provider>;

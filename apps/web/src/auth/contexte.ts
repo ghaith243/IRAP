@@ -6,6 +6,8 @@ export interface Utilisateur {
   nom: string;
   email: string;
   roles: Role[];
+  /** Mot de passe temporaire à remplacer avant toute autre action. */
+  doitChangerMotDePasse: boolean;
 }
 
 export interface ContexteAuth {
@@ -13,8 +15,10 @@ export interface ContexteAuth {
   utilisateur: Utilisateur | null;
   /** true tant qu'on ignore si une session existe (premier GET /auth/me). */
   chargement: boolean;
-  /** Lève une ErreurApi si les identifiants sont refusés. */
+  /** Lève une ErreurApi si les identifiants sont refusés ; renvoie l'utilisateur connecté. */
   connexion: (email: string, motDePasse: string) => Promise<Utilisateur>;
+  /** Met à jour l'utilisateur affiché (après un changement de mot de passe, par exemple). */
+  remplacerUtilisateur: (u: Utilisateur) => void;
   deconnexion: () => Promise<void>;
 }
 

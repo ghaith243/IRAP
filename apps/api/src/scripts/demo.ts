@@ -59,12 +59,8 @@ export function construireDemo(emailAdmin: string): DonneesDemo {
     pkDebut: 0,
     pkFin: 25,
     trace,
-    // Traversée d'agglomération fictive entre les PK 10 et 12.
-    troncons: [
-      { pkDebut: 0, pkFin: 10, vitesseLimite: 90, pietonsAttendus: false, cyclistesAttendus: false },
-      { pkDebut: 10, pkFin: 12, vitesseLimite: 50, pietonsAttendus: true, cyclistesAttendus: true },
-      { pkDebut: 12, pkFin: 25, vitesseLimite: 90, pietonsAttendus: false, cyclistesAttendus: false },
-    ],
+    // Un seul tronçon pour toute la route (US-104) : on le coupe ensuite dans l'écran « Routes ».
+    troncons: [{ pkDebut: 0, pkFin: 25, vitesseLimite: 90, pietonsAttendus: false, cyclistesAttendus: false }],
     demo: true as const,
   };
 

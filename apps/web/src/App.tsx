@@ -1,30 +1,29 @@
-import type { Role } from '@irap/shared';
+import { useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
-import { aUnRole, pageAccueilPour } from './auth/acces';
 import { useAuth } from './auth/contexte';
 import { RouteProtegee } from './auth/RouteProtegee';
 import { RouteRole } from './auth/RouteRole';
+import { elementsVisibles } from './menu';
 import { Accueil } from './pages/Accueil';
+import { ChangerMotDePasse } from './pages/ChangerMotDePasse';
 import { Collecte } from './pages/Collecte';
 import { CollecteCampagne } from './pages/CollecteCampagne';
-import { MesPhotos } from './pages/MesPhotos';
 import { Connexion } from './pages/Connexion';
+import { MesPhotos } from './pages/MesPhotos';
 import { TestPwa } from './pages/TestPwa';
-
-const ROLES_COLLECTE: Role[] = ['collecteur', 'administrateur'];
-
-/** « / » : un collecteur seul est envoyé directement à la collecte. */
-function PageAccueil() {
-  const { utilisateur } = useAuth();
-  const cible = pageAccueilPour(utilisateur?.roles ?? []);
-  return cible === '/' ? <Accueil /> : <Navigate to={cible} replace />;
-}
+import { Comptes } from './pages/admin/Comptes';
+import { FicheRoute } from './pages/admin/FicheRoute';
+import { NouvelleRoute } from './pages/admin/NouvelleRoute';
+import { Routes as PageRoutes } from './pages/admin/Routes';
 
 function Entete() {
   const { utilisateur, deconnexion } = useAuth();
   const navigate = useNavigate();
+  // Sous 700 px, le menu se replie derrière le bouton ☰ (voir styles.css).
+  const [ouvert, setOuvert] = useState(false);
 
   async function quitter() {
+    setOuvert(false);
     await deconnexion();
     navigate('/connexion', { replace: true });
   }
@@ -32,18 +31,39 @@ function Entete() {
   return (
     <header className="entete">
       <span className="marque">iRAP Médenine</span>
-      <nav>
-        <NavLink to="/" end>
-          Accueil
-        </NavLink>
-        {utilisateur && aUnRole(utilisateur.roles, ROLES_COLLECTE) && <NavLink to="/collecte">Collecte</NavLink>}
-        <NavLink to="/test-pwa">Test PWA</NavLink>
+      <button
+        type="button"
+        className="menu-bouton"
+        aria-label="Menu"
+        aria-expanded={ouvert}
+        aria-controls="menu-principal"
+        onClick={() => setOuvert((o) => !o)}
+      >
+        ☰
+      </button>
+      <nav id="menu-principal" className={ouvert ? 'ouvert' : undefined}>
+        {/* Les entrées viennent de menu.ts : chacun ne voit que ce que ses rôles permettent. */}
+        {elementsVisibles(utilisateur?.roles ?? null).map((e) => (
+          <NavLink key={e.chemin} to={e.chemin} end={e.exact} onClick={() => setOuvert(false)}>
+            {e.libelle}
+          </NavLink>
+        ))}
+        {utilisateur && !utilisateur.doitChangerMotDePasse && (
+          <NavLink to="/mot-de-passe" className="lien-mobile" onClick={() => setOuvert(false)}>
+            Mot de passe
+          </NavLink>
+        )}
       </nav>
       {utilisateur && (
         <div className="utilisateur">
-          <span>
+          <span className="nom-utilisateur">
             {utilisateur.nom} <span className="roles">({utilisateur.roles.join(', ')})</span>
           </span>
+          {!utilisateur.doitChangerMotDePasse && (
+            <NavLink to="/mot-de-passe" className="lien-bureau">
+              Mot de passe
+            </NavLink>
+          )}
           <button type="button" onClick={quitter}>
             Déconnexion
           </button>
@@ -64,8 +84,19 @@ export function App() {
           <Route path="/test-pwa" element={<TestPwa />} />
           {/* Tout le reste exige d'être connecté. */}
           <Route element={<RouteProtegee />}>
-            <Route path="/" element={<PageAccueil />} />
-            <Route element={<RouteRole roles={ROLES_COLLECTE} />}>
+            <Route path="/" element={<Accueil />} />
+            <Route path="/mot-de-passe" element={<ChangerMotDePasse />} />
+            {/* Chaque écran réservé est aussi refusé (pas seulement caché du menu) : voir menu.ts. */}
+            <Route element={<RouteRole chemin="/admin/comptes" />}>
+              <Route path="/admin/comptes" element={<Comptes />} />
+            </Route>
+            <Route element={<RouteRole chemin="/admin/routes" />}>
+              <Route path="/admin/routes" element={<PageRoutes />} />
+              <Route path="/admin/routes/nouvelle" element={<NouvelleRoute />} />
+              <Route path="/admin/routes/:id" element={<FicheRoute />} />
+            </Route>
+            {/* Collecte (US-106) : collecteur seulement. Un administrateur sans ce rôle reçoit « Accès refusé ». */}
+            <Route element={<RouteRole chemin="/collecte" />}>
               <Route path="/collecte" element={<Collecte />} />
               <Route path="/collecte/:id" element={<CollecteCampagne />} />
               <Route path="/collecte/:id/photos" element={<MesPhotos />} />

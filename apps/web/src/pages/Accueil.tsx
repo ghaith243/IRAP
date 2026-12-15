@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { RouteResume } from '@irap/shared';
 import { Link } from 'react-router-dom';
 import { appelApi } from '../api';
 
@@ -9,14 +10,7 @@ interface Sante {
   version: string;
 }
 
-interface RouteResume {
-  _id: string;
-  nom: string;
-  classe: string;
-  pkDebut: number;
-  pkFin: number;
-  demo?: boolean;
-}
+
 
 function Pastille({ etat }: { etat: string | undefined }) {
   const ok = etat === 'ok';
@@ -33,7 +27,7 @@ export function Accueil() {
     appelApi<Sante>('/health')
       .then((s) => actif && setSante(s))
       .catch((e: Error) => actif && setErreurApi(e.message));
-    // Une réponse 401 ici renvoie vers /connexion (voir FournisseurAuth).
+    // Une réponse 401 ici renvoie vers /connexion (voir FournisseurAuth). La lecture des routes est ouverte à tous les rôles.
     appelApi<RouteResume[]>('/routes')
       .then((liste) => actif && setRoutes(liste))
       .catch(() => actif && setRoutes([]));
@@ -87,7 +81,7 @@ export function Accueil() {
       {routes && routes.length > 0 && (
         <ul>
           {routes.map((r) => (
-            <li key={r._id}>
+            <li key={r.id}>
               {r.nom} ({r.classe}), PK {r.pkDebut} à {r.pkFin}
               {r.demo && <span className="discret"> · tracé de démonstration</span>}
             </li>

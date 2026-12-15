@@ -97,12 +97,15 @@ describe('GET /campaigns', () => {
     expect(res.body).toHaveLength(3);
   });
 
-  it('un administrateur qui est aussi collecteur voit tout', async () => {
+  it('un administrateur qui a aussi le rôle collecteur reçoit la liste de collecte : ses campagnes préparées ou en cours', async () => {
     const r = await route();
     const { u: autre } = await utilisateur('autre@irap.local', ['collecteur']);
-    const { cookie } = await utilisateur('double@irap.local', ['collecteur', 'administrateur']);
-    await campagne(autre._id, r);
-    expect((await request(app).get('/api/v1/campaigns').set('Cookie', cookie)).body).toHaveLength(1);
+    const { u: moi, cookie } = await utilisateur('double@irap.local', ['collecteur', 'administrateur']);
+    await campagne(autre._id, r, { vehicule: 'autre' });
+    await campagne(moi._id, r, { vehicule: 'moi' });
+    await campagne(moi._id, r, { vehicule: 'finie', statut: 'terminee' });
+    const res = await request(app).get('/api/v1/campaigns').set('Cookie', cookie);
+    expect(res.body.map((c: { vehicule: string }) => c.vehicule)).toEqual(['moi']);
   });
 });
 
@@ -160,12 +163,34 @@ describe('GET /campaigns/:id', () => {
     expect((await request(app).get('/api/v1/campaigns/pas-un-id').set('Cookie', cookie)).status).toBe(404);
   });
 
-  it('l’administrateur peut lire la campagne de n’importe quel collecteur', async () => {
+  it('renvoie le tracé de la route de CETTE campagne (celui que suit le faux GPS de la simulation), pas celui d’une autre', async () => {
+    const r1 = await route('RN-un');
+    const r2 = await Route.create({
+      nom: 'RN-deux',
+      classe: 'RN' as const,
+      pkDebut: 0,
+      pkFin: 5,
+      trace: { type: 'LineString', coordinates: [[9.1, 34.2], [9.2, 34.3]] },
+    });
+    const { u, cookie } = await utilisateur('moi@irap.local', ['collecteur']);
+    const c1 = await campagne(u._id, r1);
+    const c2 = await campagne(u._id, r2);
+    const un = await request(app).get(`/api/v1/campaigns/${c1._id}`).set('Cookie', cookie);
+    const deux = await request(app).get(`/api/v1/campaigns/${c2._id}`).set('Cookie', cookie);
+    expect(un.body.route).toMatchObject({ nom: 'RN-un', trace: { coordinates: [[10.5, 33.3], [10.6, 33.4]] } });
+    expect(deux.body.route).toMatchObject({ nom: 'RN-deux', trace: { coordinates: [[9.1, 34.2], [9.2, 34.3]] } });
+  });
+
+  it('l’administrateur (même avec le rôle collecteur) peut lire la campagne de n’importe quel collecteur ; un collecteur seul : 404', async () => {
     const r = await route();
     const { u } = await utilisateur('moi@irap.local', ['collecteur']);
     const { cookie } = await utilisateur('admin@irap.local', ['administrateur']);
     const c = await campagne(u._id, r);
     expect((await request(app).get(`/api/v1/campaigns/${c._id}`).set('Cookie', cookie)).status).toBe(200);
+    const { cookie: double } = await utilisateur('double@irap.local', ['collecteur', 'administrateur']);
+    expect((await request(app).get(`/api/v1/campaigns/${c._id}`).set('Cookie', double)).status).toBe(200);
+    const { cookie: autre } = await utilisateur('autre@irap.local', ['collecteur']);
+    expect((await request(app).get(`/api/v1/campaigns/${c._id}`).set('Cookie', autre)).status).toBe(404);
   });
 });
 
@@ -230,12 +255,23 @@ describe('PATCH /campaigns/:id/statut', () => {
     }
   });
 
-  it('l’administrateur suit la même table de transitions sur n’importe quelle campagne', async () => {
+  it('l’administrateur seul ne change pas le statut (403, rien ne bouge) : ses changements viendront avec US-105', async () => {
     const r = await route();
     const { u } = await utilisateur('moi@irap.local', ['collecteur']);
     const { cookie } = await utilisateur('admin@irap.local', ['administrateur']);
     const c = await campagne(u._id, r);
-    expect((await patch(cookie, c._id, { statut: 'en_cours' })).status).toBe(200);
-    expect((await patch(cookie, c._id, { statut: 'preparee' })).status).toBe(409);
+    expect((await patch(cookie, c._id, { statut: 'en_cours' })).status).toBe(403);
+    expect((await Campaign.findById(c._id).lean())?.statut).toBe('preparee');
+  });
+
+  it('un administrateur qui a aussi le rôle collecteur change le statut de ses campagnes, pas de celles des autres', async () => {
+    const r = await route();
+    const { u: autre } = await utilisateur('autre@irap.local', ['collecteur']);
+    const { u: moi, cookie } = await utilisateur('double@irap.local', ['collecteur', 'administrateur']);
+    const sienne = await campagne(moi._id, r);
+    const pasSienne = await campagne(autre._id, r);
+    expect((await patch(cookie, sienne._id, { statut: 'en_cours' })).status).toBe(200);
+    expect((await patch(cookie, pasSienne._id, { statut: 'en_cours' })).status).toBe(404);
+    expect((await Campaign.findById(pasSienne._id).lean())?.statut).toBe('preparee');
   });
 });

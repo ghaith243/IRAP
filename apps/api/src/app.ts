@@ -6,7 +6,8 @@ import { routesCampagnes } from './campagnes/routes';
 import { config } from './config';
 import { baseConnectee } from './db';
 import { repondreErreur } from './erreurs';
-import { Route } from './models';
+import { routesUtilisateurs } from './utilisateurs/routes';
+import { routesVoies } from './voies/routes';
 
 type Etat = 'ok' | 'indisponible';
 
@@ -33,12 +34,21 @@ function exigerBase(_req: Request, res: Response, next: NextFunction) {
   next();
 }
 
+/** POST /api/v1/routes et PATCH /api/v1/routes/:id : ces deux requêtes lisent leur corps elles-mêmes (limite à 2 Mo). */
+function estEcritureRouteAvecTrace(req: Request): boolean {
+  if (req.method === 'POST') return /^\/api\/v1\/routes\/?$/.test(req.path);
+  if (req.method === 'PATCH') return /^\/api\/v1\/routes\/[^/]+\/?$/.test(req.path);
+  return false;
+}
+
 export function createApp(auth: ConfigAuth, deps: Dependances = { verifierIA }) {
   const app = express();
   // Derrière nginx (réseau Docker), l'adresse du client est dans X-Forwarded-For : on ne fait confiance à cet
   // en-tête que s'il vient d'un réseau local ou privé. Un client qui joint l'API directement ne peut pas le falsifier.
   app.set('trust proxy', 'loopback, linklocal, uniquelocal');
-  app.use(express.json({ limit: '1mb' }));
+  // Corps JSON limité à 1 Mo partout, sauf POST /routes et PATCH /routes/:id (tracés GeoJSON) : voir corpsRoute dans voies/routes.ts.
+  const jsonGlobal = express.json({ limit: '1mb' });
+  app.use((req, res, next) => (estEcritureRouteAvecTrace(req) ? next() : jsonGlobal(req, res, next)));
 
   const api = express.Router();
 
@@ -53,12 +63,15 @@ export function createApp(auth: ConfigAuth, deps: Dependances = { verifierIA }) 
 
   api.use('/auth', exigerBase, routesAuth(auth));
 
-  api.use('/campaigns', exigerBase, exigerConnexion(auth), exigerRole('collecteur', 'administrateur'), routesCampagnes());
+  // Règle d'accès : chaque route est réservée aux rôles qui en ont besoin (docs/acces.md, apps/api/src/acces.test.ts).
+  api.use('/users', exigerBase, exigerConnexion(auth), exigerRole('administrateur'), routesUtilisateurs());
 
-  api.get('/routes', exigerBase, exigerConnexion(auth), async (_req, res) => {
-    const routes = await Route.find().sort({ nom: 1 }).lean();
-    res.json(routes);
-  });
+  // Routes (US-103, US-104) : lecture pour tout utilisateur connecté, écriture pour l'administrateur (voir voies/routes.ts).
+  api.use('/routes', exigerBase, exigerConnexion(auth), routesVoies());
+
+  // Campagnes (US-106) : le collecteur voit les siennes, l'administrateur les voit toutes ; seul le collecteur
+  // change leur statut (rôle exigé route par route dans campagnes/routes.ts).
+  api.use('/campaigns', exigerBase, exigerConnexion(auth), exigerRole('collecteur', 'administrateur'), routesCampagnes());
 
   app.use('/api/v1', api);
 

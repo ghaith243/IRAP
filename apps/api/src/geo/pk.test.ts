@@ -1,6 +1,7 @@
 import type { LigneGeoJSON } from '@irap/shared';
 import { describe, expect, it } from 'vitest';
-import { decouper, longueurKm, numeroSegment, pkDepuisPosition, positionDepuisPk } from './pk';
+import { longueurTraceKm } from '@irap/shared';
+import { decouper, longueurKm, numeroSegment, pkDepuisPosition, positionDepuisPk, trancher } from './pk';
 
 // Ligne droite plein nord le long du méridien 10,5° E : 0,25° de latitude ≈ 27,8 km.
 const trace: LigneGeoJSON = {
@@ -87,5 +88,31 @@ describe('numeroSegment', () => {
     expect(numeroSegment(12.3, 0, 0.1)).toBe(123);
     expect(numeroSegment(0, 0, 0.1)).toBe(0);
     expect(numeroSegment(12.35, 12, 0.1)).toBe(3);
+  });
+});
+
+describe('trancher', () => {
+  it('découpe le tracé entre deux PK, à partir du PK de début de la route', () => {
+    const morceau = trancher(trace, 100, 102, 105)!;
+    expect(longueurKm(morceau)).toBeCloseTo(3, 3);
+    expect(pkDepuisPosition(trace, 100, morceau.coordinates[0]![0]!, morceau.coordinates[0]![1]!).pk).toBeCloseTo(102, 2);
+    expect(pkDepuisPosition(trace, 100, morceau.coordinates.at(-1)![0]!, morceau.coordinates.at(-1)![1]!).pk).toBeCloseTo(105, 2);
+  });
+
+  it('s’arrête au bout du tracé quand les PK le dépassent, et rend null s’il ne l’atteint pas', () => {
+    const total = longueurKm(trace);
+    expect(longueurKm(trancher(trace, 0, total - 1, total + 5)!)).toBeCloseTo(1, 3);
+    expect(trancher(trace, 0, total + 1, total + 5)).toBeNull();
+    expect(trancher(trace, 10, 10, 10)).toBeNull();
+  });
+});
+
+describe('longueurTraceKm (partagée avec l’écran) = longueurKm de Turf', () => {
+  it('donne la même longueur, au mètre près, sur un tracé sinueux', () => {
+    const sinueux: LigneGeoJSON = {
+      type: 'LineString',
+      coordinates: Array.from({ length: 200 }, (_, i) => [10.5 + 0.0007 * i + 0.003 * Math.sin(i / 7), 33.3 + 0.0009 * i] as [number, number]),
+    };
+    expect(Math.abs(longueurTraceKm(sinueux.coordinates) - longueurKm(sinueux))).toBeLessThan(0.001);
   });
 });

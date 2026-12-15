@@ -2,28 +2,33 @@
 import { STATUTS_CAMPAGNE, type CampagneDetail, type CampagneResume, type StatutCampagne } from '@irap/shared';
 import { Router, type Request } from 'express';
 import mongoose from 'mongoose';
+import { exigerRole } from '../auth/middleware';
 import { repondreErreur } from '../erreurs';
 import { Campaign } from '../models';
 import { lirePrecisionMaxM } from './reglages';
 import { transitionAutorisee } from './transitions';
 
-/** L'administrateur voit toutes les campagnes ; un collecteur seulement les siennes. */
-function portee(req: Request): Record<string, unknown> {
-  const u = req.utilisateur!;
-  return u.roles.includes('administrateur') ? {} : { collecteur: new mongoose.Types.ObjectId(u.id) };
-}
+/**
+ * Règle d'accès (docs/acces.md) : l'administrateur gère, le collecteur collecte.
+ * - Lecture d'une campagne : l'administrateur les voit toutes (pour les gérer), le collecteur seulement les siennes.
+ * - Liste : un administrateur SANS le rôle collecteur voit toutes les campagnes ; dès que le compte a le rôle collecteur,
+ *   c'est la liste de l'écran de collecte : ses campagnes préparées ou en cours.
+ * - Changement de statut : le collecteur seulement, sur ses propres campagnes (jamais une campagne d'un autre).
+ */
+const siennes = (req: Request) => ({ collecteur: new mongoose.Types.ObjectId(req.utilisateur!.id) });
+const estAdmin = (req: Request) => req.utilisateur!.roles.includes('administrateur');
+const estCollecteur = (req: Request) => req.utilisateur!.roles.includes('collecteur');
 
 const introuvable = (res: Parameters<typeof repondreErreur>[0]) =>
   repondreErreur(res, 404, 'introuvable', 'Campagne introuvable');
 
-/** À monter derrière exigerConnexion et exigerRole('collecteur', 'administrateur'). */
+/** À monter derrière exigerConnexion et exigerRole('collecteur', 'administrateur') ; le PATCH exige en plus le rôle collecteur. */
 export function routesCampagnes(): Router {
   const routeur = Router();
 
   routeur.get('/', async (req, res, next) => {
     try {
-      const u = req.utilisateur!;
-      const filtre = u.roles.includes('administrateur') ? {} : { ...portee(req), statut: { $in: ['preparee', 'en_cours'] } };
+      const filtre = estAdmin(req) && !estCollecteur(req) ? {} : { ...siennes(req), statut: { $in: ['preparee', 'en_cours'] } };
       const campagnes = await Campaign.find(filtre).populate<{ route: { nom: string } | null }>('route', 'nom').sort({ date: -1 }).lean();
       const liste: CampagneResume[] = campagnes.map((c) => ({
         id: String(c._id),
@@ -43,7 +48,7 @@ export function routesCampagnes(): Router {
   routeur.get('/:id', async (req, res, next) => {
     try {
       if (!mongoose.isValidObjectId(req.params.id)) return introuvable(res);
-      const c = await Campaign.findOne({ _id: req.params.id, ...portee(req) })
+      const c = await Campaign.findOne({ _id: req.params.id, ...(estAdmin(req) ? {} : siennes(req)) })
         .populate<{ route: { _id: unknown; nom: string; classe: 'RN' | 'RR' | 'RL'; pkDebut: number; pkFin: number; trace: { type: 'LineString'; coordinates: [number, number][] } } | null }>('route')
         .lean();
       if (!c || !c.route) return introuvable(res);
@@ -73,7 +78,7 @@ export function routesCampagnes(): Router {
     }
   });
 
-  routeur.patch('/:id/statut', async (req, res, next) => {
+  routeur.patch('/:id/statut', exigerRole('collecteur'), async (req, res, next) => {
     try {
       const vers = (req.body as { statut?: unknown } | undefined)?.statut;
       if (typeof vers !== 'string' || !STATUTS_CAMPAGNE.includes(vers as StatutCampagne)) {
@@ -83,7 +88,7 @@ export function routesCampagnes(): Router {
       }
       if (!mongoose.isValidObjectId(req.params.id)) return introuvable(res);
 
-      const campagne = await Campaign.findOne({ _id: req.params.id, ...portee(req) }).lean();
+      const campagne = await Campaign.findOne({ _id: req.params.id, ...siennes(req) }).lean();
       if (!campagne) return introuvable(res);
 
       const refuser = () =>

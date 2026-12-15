@@ -25,7 +25,11 @@ async function main() {
   for (const u of demo.utilisateurs) {
     await User.updateOne(
       { email: u.email },
-      { $set: { nom: u.nom, roles: u.roles, actif: true, motDePasseHache: hache } },
+      {
+        // Le seed fixe le mot de passe : pas de changement à imposer, et les anciennes sessions tombent.
+        $set: { nom: u.nom, roles: u.roles, actif: true, motDePasseHache: hache, doitChangerMotDePasse: false },
+        $inc: { versionJeton: 1 },
+      },
       { upsert: true, runValidators: true },
     );
   }

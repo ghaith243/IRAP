@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ErreurApi } from '../api';
 import { useAuth } from '../auth/contexte';
-import { cheminDeRetour } from '../auth/retour';
+import { destinationApresConnexion } from '../auth/retour';
 
 export function Connexion() {
   const { utilisateur, chargement, connexion } = useAuth();
@@ -13,9 +13,9 @@ export function Connexion() {
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
 
-  const retour = cheminDeRetour((lieu.state as { depuis?: unknown } | null)?.depuis, utilisateur?.roles);
+  const depuis = (lieu.state as { depuis?: unknown } | null)?.depuis;
 
-  if (!chargement && utilisateur) return <Navigate to={retour} replace />;
+  if (!chargement && utilisateur) return <Navigate to={destinationApresConnexion(depuis, utilisateur)} replace />;
 
   async function soumettre(e: FormEvent) {
     e.preventDefault();
@@ -23,7 +23,7 @@ export function Connexion() {
     setEnvoi(true);
     try {
       const connecte = await connexion(email, motDePasse);
-      navigate(cheminDeRetour((lieu.state as { depuis?: unknown } | null)?.depuis, connecte.roles), { replace: true });
+      navigate(destinationApresConnexion(depuis, connecte), { replace: true });
     } catch (err) {
       setErreur(err instanceof ErreurApi ? err.message : 'Une erreur inattendue est survenue.');
       setEnvoi(false);

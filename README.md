@@ -185,7 +185,7 @@ S'il écarte trop ou trop peu d'images, ajustez `--seuil-nettete` (défaut 60) e
 
 ## 8. Collecter une campagne (US-106, US-107, US-108)
 
-L'application du collecteur est à `/collecte` (rôles `collecteur` et `administrateur`) : liste des campagnes, liste de contrôle avant le départ, écran de collecte en paysage, puis « Mes photos » (`/collecte/<id>/photos`).
+L'application du collecteur est à `/collecte` (rôle `collecteur` seulement : un administrateur sans ce rôle n'a pas « Collecte » dans le menu et reçoit « Accès refusé » ; pour qu'il collecte, on ajoute le rôle `collecteur` à son compte, voir `docs/acces.md`) : liste des campagnes, liste de contrôle avant le départ, écran de collecte en paysage, puis « Mes photos » (`/collecte/<id>/photos`).
 
 - Les photos sont prises sans appui depuis la caméra arrière (1280 px de large, JPEG qualité 0,8), tous les `pasPhotoKm` kilomètres.
 - Elles restent **sur le téléphone**, dans IndexedDB (base `irap-collecte`), avec leurs métadonnées (`MetadonneesPhoto`, dans `packages/shared`) et le statut « à envoyer ». Leur envoi au serveur sera US-109.
@@ -201,7 +201,7 @@ Pour essayer la collecte à son bureau, sans caméra ni GPS : ouvrir l'applicati
 - Le mode est retenu pour l'onglet : `?simulation=0` le désactive. `?vitesse=80` change la vitesse simulée (en km/h, 50 par défaut ; à garder sur l'adresse de la page de la campagne).
 - Il n'existe **que** en développement (`import.meta.env.DEV`) : la version construite par `npm run build` ignore le paramètre, et le code de simulation n'y figure pas.
 
-Pour un essai de bout en bout : se connecter avec `collecteur@irap.local`, ouvrir la campagne de démonstration avec `?simulation=1`, cocher « Téléphone fixé », démarrer, laisser rouler environ 1 km (une photo tous les 100 m), arrêter, puis ouvrir « Mes photos ». Une campagne passée à `en_cours` ou `terminee` par l'essai se remet à `preparee` dans la base avec mongosh.
+Pour un essai de bout en bout : se connecter avec un compte collecteur (`collecteur@irap.local` pour la démo), ouvrir la campagne de démonstration avec `?simulation=1`, cocher « Téléphone fixé », démarrer, laisser rouler environ 1 km (une photo tous les 100 m), arrêter, puis ouvrir « Mes photos ». Une campagne passée à `en_cours` ou `terminee` par l'essai se remet à `preparee` dans la base avec mongosh.
 
 ## Structure du dépôt
 

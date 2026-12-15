@@ -8,7 +8,21 @@ const auth = lireConfigAuth({ JWT_SECRET: 'secret-de-test-assez-long-pour-etre-a
 describe('jeton', () => {
   it('contient sub et roles, et se relit', async () => {
     const jeton = await creerJeton(auth, { id: '665f1c2e9b1e8a0012345678', roles: ['collecteur', 'valideur'] });
-    expect(await lireJeton(auth, jeton)).toEqual({ sub: '665f1c2e9b1e8a0012345678', roles: ['collecteur', 'valideur'] });
+    expect(await lireJeton(auth, jeton)).toEqual({ sub: '665f1c2e9b1e8a0012345678', roles: ['collecteur', 'valideur'], version: 0 });
+  });
+
+  it('porte la version du jeton de l’utilisateur', async () => {
+    const jeton = await creerJeton(auth, { id: 'abc', roles: ['consultant'], versionJeton: 4 });
+    expect((await lireJeton(auth, jeton))?.version).toBe(4);
+  });
+
+  it('un jeton d’avant US-102, sans version, vaut la version 0', async () => {
+    const ancien = await new SignJWT({ roles: ['consultant'] })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject('abc')
+      .setExpirationTime('1h')
+      .sign(auth.secret);
+    expect((await lireJeton(auth, ancien))?.version).toBe(0);
   });
 
   it('est signé en HS256', async () => {

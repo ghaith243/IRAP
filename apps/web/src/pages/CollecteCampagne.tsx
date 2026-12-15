@@ -71,6 +71,11 @@ export function CollecteCampagne() {
     };
   }, [id]);
 
+  // Valeurs stables : un changement de statut de la campagne ne doit pas relancer le GPS (ni le faux GPS de la simulation).
+  const routeId = detail?.route.id;
+  const trace = detail?.route.trace;
+  const sens = detail?.campagne.sens;
+
   // Le compteur de photos reprend ce qui est déjà stocké sur le téléphone pour cette campagne.
   useEffect(() => {
     if (!id) return;
@@ -89,16 +94,16 @@ export function CollecteCampagne() {
     async (pos: PositionGps) => {
       try {
         const source = camera.current;
-        if (!source || !id || !detail) throw new Error('Caméra fermée');
+        if (!source || !id || !routeId) throw new Error('Caméra fermée');
         const images = await source.capturer();
-        const metadonnees = construireMetadonnees({ campagne: id, route: detail.route.id }, pos);
+        const metadonnees = construireMetadonnees({ campagne: id, route: routeId }, pos);
         await stockagePhotos.ajouter(metadonnees, images);
         setMesure((m) => ({ ...m, photos: m.photos + 1 }));
       } catch {
         setMesure((m) => ({ ...m, manquees: m.manquees + 1 }));
       }
     },
-    [id, detail],
+    [id, routeId],
   );
 
   const surPosition = useCallback(
@@ -116,15 +121,15 @@ export function CollecteCampagne() {
 
   // Le GPS tourne dès l'ouverture de la campagne : la liste de contrôle affiche sa précision en direct.
   useEffect(() => {
-    if (!detail) return;
-    const source = creerGps(detail.route.trace, detail.campagne.sens);
+    if (!trace || !sens) return;
+    const source = creerGps(trace, sens);
     gps.current = source;
     source.demarrer(surPosition, setErreurGps);
     return () => {
       source.arreter();
       gps.current = null;
     };
-  }, [detail, surPosition]);
+  }, [trace, sens, surPosition]);
 
   // Pas de photo en portrait ni en pause : le déclencheur ne compte alors aucune distance.
   useEffect(() => {

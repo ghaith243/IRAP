@@ -12,7 +12,7 @@
  * Vérifiez toujours le tracé obtenu : OSRM prend le chemin le plus rapide, ajoutez des --via si besoin.
  *
  * --a-blanc : calcule le tracé et l'écrit dans data/apercu/<route>.geojson (à glisser sur https://geojson.io)
- *   sans toucher à la base. --controle-pk 467.9 (répétable) affiche la position de ce PK sur le tracé.
+ *   sans toucher à la base. --controle-pk 0.5 (répétable) affiche la position de ce PK et l'ajoute à l'aperçu comme repère.
  * Un tracé dont la longueur s'écarte de plus de 2 % des PK n'est jamais enregistré.
  */
 import { CLASSES_ROUTE, type ClasseRoute, type LigneGeoJSON } from '@irap/shared';
@@ -34,6 +34,14 @@ async function traceDepuisOsrm(depart: string, arrivee: string, vias: string[]):
   const donnees = (await reponse.json()) as { code: string; routes?: { geometry: unknown }[] };
   if (donnees.code !== 'Ok' || !donnees.routes?.[0]) throw new Error(`OSRM : aucun itinéraire (${donnees.code})`);
   return extraireLigne(donnees.routes[0].geometry);
+}
+
+/** « RN1 Gabès-Médenine » → « RN1_Gabes-Medenine » : un nom de fichier sûr sous Windows. */
+function nomDeFichier(nom: string): string {
+  return nom
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9_-]+/g, '_');
 }
 
 async function main() {
@@ -88,17 +96,22 @@ async function main() {
       `écart ${(ecart * 100).toFixed(2)} % (limite ${ECART_LONGUEUR_MAX * 100} %)`,
   );
 
-  for (const pk of values['controle-pk'] ?? []) {
+  const reperes = (values['controle-pk'] ?? []).map((pk) => {
     const [lon, lat] = positionDepuisPk(trace, pkDebut, Number(pk));
-    console.log(`Contrôle : le PK ${pk} tombe en ${lat.toFixed(6)},${lon.toFixed(6)}`);
-  }
+    console.log(`Repère : le PK ${pk} tombe en ${lat.toFixed(6)},${lon.toFixed(6)}`);
+    return {
+      type: 'Feature',
+      properties: { repere: `PK ${pk}` },
+      geometry: { type: 'Point', coordinates: [lon, lat] },
+    };
+  });
 
   if (values['a-blanc']) {
     const dossier = path.join(RACINE, 'data', 'apercu');
     await mkdir(dossier, { recursive: true });
-    const fichierApercu = path.join(dossier, `${values.route}.geojson`);
-    const feature = { type: 'Feature', properties: { route: values.route, pkDebut, pkFin }, geometry: trace };
-    await writeFile(fichierApercu, JSON.stringify(feature), 'utf8');
+    const fichierApercu = path.join(dossier, `${nomDeFichier(values.route)}.geojson`);
+    const ligne = { type: 'Feature', properties: { route: values.route, pkDebut, pkFin }, geometry: trace };
+    await writeFile(fichierApercu, JSON.stringify({ type: 'FeatureCollection', features: [ligne, ...reperes] }), 'utf8');
     console.log(`À blanc : rien n'est enregistré. Aperçu écrit dans ${fichierApercu}`);
     console.log('Glissez ce fichier sur https://geojson.io pour contrôler le tracé.');
     if (ecart > ECART_LONGUEUR_MAX) process.exitCode = 1;

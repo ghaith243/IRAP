@@ -1,12 +1,16 @@
 /**
  * Stockage des photos sur le téléphone, dans IndexedDB (US-108) : image + miniature + métadonnées,
- * statut « à envoyer ». L'envoi au serveur est l'affaire d'US-109 : rien ne sort du téléphone ici.
+ * statut d'envoi (US-109). L'envoi lui-même est dans envoi.ts ; l'image n'est libérée qu'après l'accusé du serveur.
  */
 import type { MetadonneesPhoto } from '@irap/shared';
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { PositionGps } from './declencheur';
 
-export type StatutPhoto = 'a_envoyer';
+/**
+ * a_envoyer : jamais essayée. echec : dernier essai raté, un nouvel essai est automatique.
+ * refusee : le serveur l'a refusée, seul le bouton « Réessayer » la renvoie. envoyee : accusé reçu.
+ */
+export type StatutPhoto = 'a_envoyer' | 'echec' | 'refusee' | 'envoyee';
 
 export interface PhotoStockee {
   clientId: string;
@@ -14,30 +18,49 @@ export interface PhotoStockee {
   campagne: string;
   statut: StatutPhoto;
   metadonnees: MetadonneesPhoto;
-  image: Blob;
+  /** Nombre d'essais d'envoi ratés. */
+  tentatives: number;
+  /** Pourquoi le dernier envoi a raté. */
+  erreur: string | null;
+  /** null une fois la photo reçue par le serveur : la place est libérée, la miniature reste. */
+  image: Blob | null;
   miniature: Blob;
   largeur: number;
   hauteur: number;
+}
+
+/** Photos d'une campagne par état d'envoi. `echec` réunit les échecs et les refus. */
+export interface CompteursEnvoi {
+  aEnvoyer: number;
+  echec: number;
+  envoyees: number;
 }
 
 interface SchemaBase extends DBSchema {
   photos: {
     key: string;
     value: PhotoStockee;
-    indexes: { campagne: string };
+    indexes: { campagne: string; campagne_statut: [string, string]; file: [string, number, string] };
   };
 }
 
 const NOM_BASE = 'irap-collecte';
-const VERSION_BASE = 1;
+const VERSION_BASE = 2;
 
 export type BasePhotos = IDBPDatabase<SchemaBase>;
 
 export function ouvrirBase(nom = NOM_BASE): Promise<BasePhotos> {
   return openDB<SchemaBase>(nom, VERSION_BASE, {
-    upgrade(db) {
-      const photos = db.createObjectStore('photos', { keyPath: 'clientId' });
-      photos.createIndex('campagne', 'campagne');
+    async upgrade(db, ancienne, _nouvelle, tx) {
+      if (ancienne < 1) db.createObjectStore('photos', { keyPath: 'clientId' }).createIndex('campagne', 'campagne');
+      if (ancienne < 2) {
+        const photos = tx.objectStore('photos');
+        photos.createIndex('campagne_statut', ['campagne', 'statut']);
+        // Ordre d'envoi : les photos les moins essayées d'abord, puis les plus anciennes.
+        photos.createIndex('file', ['statut', 'tentatives', 'metadonnees.prisLe']);
+        // Les photos prises avant US-109 entrent dans la file.
+        for (let c = await photos.openCursor(); c; c = await c.continue()) await c.update({ ...c.value, tentatives: 0, erreur: null });
+      }
     },
   });
 }
@@ -80,6 +103,8 @@ export class StockagePhotos {
       clientId: metadonnees.clientId,
       campagne: metadonnees.campagne,
       statut: 'a_envoyer',
+      tentatives: 0,
+      erreur: null,
       metadonnees,
       ...images,
     };
@@ -99,6 +124,58 @@ export class StockagePhotos {
 
   async lire(clientId: string): Promise<PhotoStockee | undefined> {
     return (await this.ouvrir()).get('photos', clientId);
+  }
+
+  async compteurs(campagne: string): Promise<CompteursEnvoi> {
+    const db = await this.ouvrir();
+    const n = (s: StatutPhoto) => db.countFromIndex('photos', 'campagne_statut', [campagne, s]);
+    const [aEnvoyer, echec, refusee, envoyees] = await Promise.all([n('a_envoyer'), n('echec'), n('refusee'), n('envoyee')]);
+    return { aEnvoyer, echec: echec + refusee, envoyees };
+  }
+
+  /** Identifiants des campagnes qui ont des photos sur ce téléphone. */
+  async campagnes(): Promise<string[]> {
+    const ids: string[] = [];
+    const index = (await this.ouvrir()).transaction('photos').store.index('campagne');
+    for (let c = await index.openKeyCursor(null, 'nextunique'); c; c = await c.continue()) ids.push(c.key);
+    return ids;
+  }
+
+  /** Prochaine photo à envoyer : d'abord celles jamais essayées, puis les échecs. Les refus attendent « Réessayer ». */
+  async prochaine(): Promise<PhotoStockee | null> {
+    const index = (await this.ouvrir()).transaction('photos').store.index('file');
+    for (const statut of ['a_envoyer', 'echec'] as const) {
+      const c = await index.openCursor(IDBKeyRange.bound([statut], [statut, []]));
+      if (c) return c.value;
+    }
+    return null;
+  }
+
+  private async modifier(clientId: string, changement: (p: PhotoStockee) => Partial<PhotoStockee>): Promise<void> {
+    const tx = (await this.ouvrir()).transaction('photos', 'readwrite');
+    const photo = await tx.store.get(clientId);
+    if (photo) await tx.store.put({ ...photo, ...changement(photo) });
+    await tx.done;
+  }
+
+  /** Accusé reçu : l'image est libérée, la miniature et les métadonnées restent pour « Mes photos ». */
+  marquerEnvoyee(clientId: string): Promise<void> {
+    return this.modifier(clientId, () => ({ statut: 'envoyee', erreur: null, image: null }));
+  }
+
+  marquerEchec(clientId: string, erreur: string, refusee: boolean): Promise<void> {
+    return this.modifier(clientId, (p) => ({ statut: refusee ? 'refusee' : 'echec', erreur, tentatives: p.tentatives + 1 }));
+  }
+
+  /** Remet dans la file toutes les photos en échec ou refusées d'une campagne. */
+  async remettreAEnvoyer(campagne: string): Promise<void> {
+    const tx = (await this.ouvrir()).transaction('photos', 'readwrite');
+    for (const statut of ['echec', 'refusee'] as const) {
+      for (const photo of await tx.store.index('campagne_statut').getAll([campagne, statut])) {
+        await tx.store.put({ ...photo, statut: 'a_envoyer', tentatives: 0, erreur: null });
+      }
+    }
+    await tx.done;
   }
 
   async fermer(): Promise<void> {

@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { lireEspace, type EspaceStockage } from './stockage';
+import { fileEnvoi } from './envoi';
+import { lireEspace, stockagePhotos, type CompteursEnvoi, type EspaceStockage } from './stockage';
 
 const PORTRAIT = '(orientation: portrait)';
 
@@ -63,4 +64,27 @@ export function useEspace(declencheur: unknown = null, periodeMs = 15000): Espac
     };
   }, [declencheur, periodeMs]);
   return espace;
+}
+
+/** Réveille la file d'envoi à l'ouverture de l'écran, et suit son état (US-109). */
+export function useEnvoi(): { version: number; sessionExpiree: boolean } {
+  useEffect(() => fileEnvoi.reveiller(), []);
+  return useSyncExternalStore(fileEnvoi.abonner, fileEnvoi.lireEtat);
+}
+
+/** Photos à envoyer, en échec et envoyées d'une campagne, relues quand `version` change. */
+export function useCompteurs(campagne: string | undefined, version: number): CompteursEnvoi | null {
+  const [compteurs, setCompteurs] = useState<CompteursEnvoi | null>(null);
+  useEffect(() => {
+    if (!campagne) return;
+    let actif = true;
+    stockagePhotos
+      .compteurs(campagne)
+      .then((c) => actif && setCompteurs(c))
+      .catch(() => undefined);
+    return () => {
+      actif = false;
+    };
+  }, [campagne, version]);
+  return compteurs;
 }

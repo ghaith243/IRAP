@@ -188,7 +188,10 @@ S'il écarte trop ou trop peu d'images, ajustez `--seuil-nettete` (défaut 60) e
 L'application du collecteur est à `/collecte` (rôle `collecteur` seulement : un administrateur sans ce rôle n'a pas « Collecte » dans le menu et reçoit « Accès refusé » ; pour qu'il collecte, on ajoute le rôle `collecteur` à son compte, voir `docs/acces.md`) : liste des campagnes, liste de contrôle avant le départ, écran de collecte en paysage, puis « Mes photos » (`/collecte/<id>/photos`).
 
 - Les photos sont prises sans appui depuis la caméra arrière (1280 px de large, JPEG qualité 0,8), tous les `pasPhotoKm` kilomètres.
-- Elles restent **sur le téléphone**, dans IndexedDB (base `irap-collecte`), avec leurs métadonnées (`MetadonneesPhoto`, dans `packages/shared`) et le statut « à envoyer ». Leur envoi au serveur sera US-109.
+- Elles sont d'abord rangées **sur le téléphone**, dans IndexedDB (base `irap-collecte`), avec leurs métadonnées (`MetadonneesPhoto`, dans `packages/shared`).
+- Elles sont ensuite envoyées une par une (`POST /campaigns/:id/photos`, US-109). L'image n'est effacée du téléphone qu'après l'accusé de réception ; la miniature reste. En cas de panne, l'envoi réessaie seul après 5 s, 15 s, 45 s, puis toutes les 60 s, et le bouton « Réessayer » repart tout de suite.
+- Le serveur range les fichiers dans `PHOTOS_DIR/<campagne>/<clientId>.jpg` et `<clientId>_min.jpg`. Une photo renvoyée n'est jamais enregistrée deux fois.
+- Une campagne terminée reste visible dans « Mes campagnes » du téléphone qui a pris ses photos.
 - L'application demande `navigator.storage.persist()` au démarrage d'une collecte et affiche la place utilisée et restante.
 
 ### Mode simulation (développement seulement)

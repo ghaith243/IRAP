@@ -17,7 +17,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Campaign, Route } from './models';
 import { DELAI_DEMARRAGE_MS, arreterBaseDeTest, demarrerBaseDeTest, viderBase } from './test/base-memoire';
-import { MOT_DE_PASSE, TOUS_LES_ROLES, connecterAvec, creerCompte, nouvelleApp, ouvrirSession } from './test/aides';
+import { JPEG, MOT_DE_PASSE, TOUS_LES_ROLES, connecterAvec, creerCompte, metadonneesPhoto, nouvelleApp, ouvrirSession } from './test/aides';
 import { listerRoutes } from './test/liste-routes';
 
 /** 'public' : sans connexion. 'connecte' : tout utilisateur connecté. Sinon : les rôles autorisés (au moins un suffit). */
@@ -32,6 +32,8 @@ interface Contexte {
   idCampagne: string;
   /** Une campagne sur laquelle le compte connecté peut changer le statut vers en_cours : la sienne (préparée) s'il est collecteur, sinon une campagne terminée (l'administrateur la rouvre). */
   idCampagneStatut: string;
+  /** Une campagne en cours, confiée au compte connecté s'il est collecteur : elle peut recevoir des photos. */
+  idCampagneEnCours: string;
   /** Un compte collecteur actif, pour créer une campagne. */
   idCollecteur: string;
 }
@@ -44,6 +46,8 @@ interface LigneAcces {
   /** Chemin réellement appelé, si la route a des paramètres. */
   appel?: (c: Contexte) => string;
   corps?: (c: Contexte) => unknown;
+  /** Envoie une photo en multipart (US-109) au lieu d'un corps JSON. */
+  photo?: (c: Contexte) => string;
   /** Statut d'un appel réussi (200 par défaut). */
   succes?: number;
 }
@@ -105,6 +109,14 @@ const ACCES: LigneAcces[] = [
     appel: (c) => `/campaigns/${c.idCampagneStatut}/statut`,
     corps: () => ({ statut: 'en_cours' }),
   },
+  {
+    methode: 'POST',
+    chemin: '/campaigns/:id/photos',
+    acces: ['collecteur'],
+    appel: (c) => `/campaigns/${c.idCampagneEnCours}/photos`,
+    photo: (c) => JSON.stringify(metadonneesPhoto(c.idCampagneEnCours)),
+    succes: 201,
+  },
   { methode: 'DELETE', chemin: '/campaigns/:id', acces: ADMIN, appel: (c) => `/campaigns/${c.idCampagne}`, succes: 204 },
   { methode: 'GET', chemin: '/users', acces: ADMIN },
   {
@@ -134,6 +146,7 @@ const appeler = (app: ReturnType<typeof nouvelleApp>, l: LigneAcces, c: Contexte
   const chemin = `/api/v1${l.appel ? l.appel(c) : l.chemin}`;
   let r = request(app)[l.methode.toLowerCase() as 'get' | 'post' | 'put' | 'patch' | 'delete'](chemin);
   if (cookie) r = r.set('Cookie', cookie);
+  if (l.photo) return r.field('metadonnees', l.photo(c)).attach('image', JPEG, 'image.jpg').attach('miniature', JPEG, 'miniature.jpg');
   return l.corps ? r.send(l.corps(c) as object) : r;
 };
 
@@ -166,7 +179,9 @@ describe.each(ACCES)('$methode $chemin', (ligne) => {
     const pourStatut = estCollecteur
       ? campagne
       : await Campaign.create({ route: autreRoute._id, sens: 'aller', date: new Date('2026-11-22'), collecteur: idCollecteur, statut: 'terminee' });
+    const enCours = await Campaign.create({ route: autreRoute._id, sens: 'aller', date: new Date('2026-11-23'), collecteur: idCollecteur, statut: 'en_cours' });
     return {
+      idCampagneEnCours: String(enCours._id),
       idCompte: String(cible._id),
       idRoute: String(route._id),
       idCampagne: String(campagne._id),
@@ -252,6 +267,7 @@ describe('les rôles se cumulent, mais l’administrateur n’a pas les droits d
       idRoute: String(new mongoose.Types.ObjectId()),
       idCampagne: String(new mongoose.Types.ObjectId()),
       idCampagneStatut: String(new mongoose.Types.ObjectId()),
+      idCampagneEnCours: String(new mongoose.Types.ObjectId()),
       idCollecteur: String(new mongoose.Types.ObjectId()),
     };
     for (const l of reservees) expect((await appeler(app, l, c, cookie)).status, cle(l.methode, l.chemin)).toBe(403);

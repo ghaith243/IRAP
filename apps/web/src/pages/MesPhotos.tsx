@@ -1,13 +1,19 @@
-/** « Mes photos » d'une campagne (US-108) : miniatures lues dans IndexedDB, et fiche complète de chaque photo. */
+/** « Mes photos » d'une campagne (US-108, US-109) : miniatures lues dans IndexedDB, état de l'envoi et fiche de chaque photo. */
 import type { CampagneDetail } from '@irap/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { appelApi } from '../api';
 import { nombre, taille } from '../collecte/format';
-import { useEspace } from '../collecte/hooks';
+import { AlerteSession, BoutonReessayer, TexteEnvoi } from '../collecte/EtatEnvoi';
+import { useCompteurs, useEnvoi, useEspace } from '../collecte/hooks';
 import { resumeEspace, stockagePhotos, type PhotoStockee } from '../collecte/stockage';
 
-const LIBELLE_STATUT_PHOTO: Record<PhotoStockee['statut'], string> = { a_envoyer: 'À envoyer' };
+const LIBELLE_STATUT_PHOTO: Record<PhotoStockee['statut'], string> = {
+  a_envoyer: 'À envoyer',
+  echec: 'En échec, nouvel essai automatique',
+  refusee: 'Refusée par le serveur',
+  envoyee: 'Envoyée',
+};
 
 /** Image lue dans un Blob : son adresse locale est créée à l'affichage et libérée au retrait (sûr en StrictMode). */
 function ImageBlob({ blob, alt, loading }: { blob: Blob; alt: string; loading?: 'lazy' }) {
@@ -26,7 +32,9 @@ export function MesPhotos() {
   const [erreur, setErreur] = useState<string | null>(null);
   const [nomRoute, setNomRoute] = useState<string | null>(null);
   const [choisie, setChoisie] = useState<string | null>(null);
-  const espace = useEspace(photos?.length);
+  const { version, sessionExpiree } = useEnvoi();
+  const compteurs = useCompteurs(id, version);
+  const espace = useEspace(compteurs?.envoyees);
 
   useEffect(() => {
     if (!id) return;
@@ -35,6 +43,14 @@ export function MesPhotos() {
       .lister(id)
       .then((liste) => actif && setPhotos(liste))
       .catch(() => actif && setErreur("Impossible de lire les photos enregistrées sur ce téléphone."));
+    return () => {
+      actif = false;
+    };
+  }, [id, version]);
+
+  useEffect(() => {
+    if (!id) return;
+    let actif = true;
     // Le nom de la route est un confort : hors connexion, les photos s'affichent quand même.
     appelApi<CampagneDetail>(`/campaigns/${id}`)
       .then((d) => actif && setNomRoute(d.route.nom))
@@ -49,13 +65,19 @@ export function MesPhotos() {
   return (
     <section>
       <p>
-        <Link to={`/collecte/${id}`}>← Retour à la campagne</Link>
+        <Link to="/collecte">← Mes campagnes</Link>
       </p>
       <h1>Mes photos{nomRoute && ` · ${nomRoute}`}</h1>
       <p className="discret">
-        Les photos restent sur ce téléphone, en attente d'envoi.
+        Une photo reste sur ce téléphone jusqu'à ce que le serveur l'ait reçue ; ensuite, seule sa miniature est gardée.
         {espace && resumeEspace(espace, taille) && ` Stockage : ${resumeEspace(espace, taille)}.`}
       </p>
+      <AlerteSession expiree={sessionExpiree} />
+      {id && compteurs && photos && photos.length > 0 && (
+        <p>
+          <TexteEnvoi compteurs={compteurs} /> <BoutonReessayer campagne={id} compteurs={compteurs} />
+        </p>
+      )}
       {erreur && (
         <p className="alerte" role="alert">
           {erreur}
@@ -71,7 +93,12 @@ export function MesPhotos() {
           <ul className="vignettes">
             {photos.map((p, i) => (
               <li key={p.clientId}>
-                <button type="button" onClick={() => setChoisie(p.clientId)} aria-label={`Photo ${i + 1}`}>
+                <button
+                  type="button"
+                  className={`envoi-${p.statut}`}
+                  onClick={() => setChoisie(p.clientId)}
+                  aria-label={`Photo ${i + 1} : ${LIBELLE_STATUT_PHOTO[p.statut]}`}
+                >
                   <ImageBlob blob={p.miniature} alt={`Photo ${i + 1}`} loading="lazy" />
                   <span>{i + 1}</span>
                 </button>
@@ -84,10 +111,13 @@ export function MesPhotos() {
       {fiche && (
         <div className="fiche-voile" role="dialog" aria-label="Fiche de la photo">
           <div className="fiche">
-            <ImageBlob blob={fiche.image} alt="Photo en grand" />
+            <ImageBlob blob={fiche.image ?? fiche.miniature} alt="Photo en grand" />
             <dl>
               <dt>Statut</dt>
-              <dd>{LIBELLE_STATUT_PHOTO[fiche.statut]}</dd>
+              <dd>
+                {LIBELLE_STATUT_PHOTO[fiche.statut]}
+                {fiche.erreur && ` (${fiche.erreur})`}
+              </dd>
               <dt>clientId</dt>
               <dd>{fiche.metadonnees.clientId}</dd>
               <dt>campagne</dt>
@@ -108,7 +138,7 @@ export function MesPhotos() {
               <dd>{fiche.metadonnees.prisLe}</dd>
               <dt>Image</dt>
               <dd>
-                {fiche.largeur} × {fiche.hauteur} px · {taille(fiche.image.size)}
+                {fiche.largeur} × {fiche.hauteur} px · {fiche.image ? taille(fiche.image.size) : 'sur le serveur'}
               </dd>
             </dl>
             <button type="button" className="principal grand" onClick={() => setChoisie(null)}>

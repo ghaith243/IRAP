@@ -2,6 +2,9 @@
 import { ROLES, type Role } from '@irap/shared';
 import bcrypt from 'bcryptjs';
 import type { Express } from 'express';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import request from 'supertest';
 import { createApp } from '../app';
 import { lireConfigAuth } from '../auth/configuration';
@@ -12,8 +15,27 @@ export const auth = lireConfigAuth({ JWT_SECRET: 'secret-de-test-assez-long-pour
 export const MOT_DE_PASSE = 'un-mot-de-passe-de-test';
 const HACHE = bcrypt.hashSync(MOT_DE_PASSE, 4); // coût minimal : tests rapides
 
+/** Dossier temporaire où l'application de test range les photos reçues. */
+export const PHOTOS_DIR_TEST = mkdtempSync(path.join(tmpdir(), 'irap-photos-'));
+
+/** Le plus petit contenu que l'API reconnaît comme un JPEG. */
+export const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+
+export const metadonneesPhoto = (campagne: string, extra: Record<string, unknown> = {}) => ({
+  clientId: crypto.randomUUID(),
+  campagne,
+  route: 'r',
+  lat: 33.35,
+  lon: 10.5,
+  precisionM: 5,
+  capDeg: null,
+  vitesseKmh: 62.5,
+  prisLe: '2026-12-20T08:00:00.000Z',
+  ...extra,
+});
+
 /** Une application neuve à chaque appel : les compteurs d'essais repartent de zéro. */
-export const nouvelleApp = (): Express => createApp(auth, { verifierIA: async () => 'ok' });
+export const nouvelleApp = (): Express => createApp(auth, { verifierIA: async () => 'ok', photosDir: PHOTOS_DIR_TEST });
 
 export async function creerCompte(
   roles: Role[],

@@ -1,14 +1,46 @@
-/** Liste des campagnes du collecteur (US-106). */
-import type { CampagneResume } from '@irap/shared';
+/** Liste des campagnes du collecteur (US-106), et photos des campagnes terminées encore sur le téléphone (US-109). */
+import type { CampagneDetail, CampagneResume } from '@irap/shared';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { appelApi } from '../api';
 import { LIBELLE_STATUT } from '../campagnes/libelles';
+import { AlerteSession, BoutonReessayer, TexteEnvoi } from '../collecte/EtatEnvoi';
 import { nombre } from '../collecte/format';
+import { useCompteurs, useEnvoi } from '../collecte/hooks';
+import { stockagePhotos } from '../collecte/stockage';
+
+/** Une campagne qui n'est plus à collecter, mais dont les photos sont sur ce téléphone. */
+function CampagneTerminee({ id, version }: { id: string; version: number }) {
+  const compteurs = useCompteurs(id, version);
+  const [detail, setDetail] = useState<CampagneDetail | null>(null);
+  useEffect(() => {
+    let actif = true;
+    appelApi<CampagneDetail>(`/campaigns/${id}`)
+      .then((d) => actif && setDetail(d))
+      .catch(() => undefined);
+    return () => {
+      actif = false;
+    };
+  }, [id]);
+
+  return (
+    <li>
+      <div>
+        <strong>{detail ? detail.route.nom : 'Campagne'}</strong>
+        {detail && ` · ${detail.campagne.sens} · ${new Date(detail.campagne.date).toLocaleDateString('fr-FR')}`}
+        <div className="discret">{compteurs && <TexteEnvoi compteurs={compteurs} />}</div>
+      </div>
+      <BoutonReessayer campagne={id} compteurs={compteurs} />
+      <Link to={`/collecte/${id}/photos`}>Mes photos</Link>
+    </li>
+  );
+}
 
 export function Collecte() {
   const [campagnes, setCampagnes] = useState<CampagneResume[] | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [surTelephone, setSurTelephone] = useState<string[]>([]);
+  const { version, sessionExpiree } = useEnvoi();
 
   useEffect(() => {
     let actif = true;
@@ -20,9 +52,24 @@ export function Collecte() {
     };
   }, []);
 
+  useEffect(() => {
+    let actif = true;
+    stockagePhotos
+      .campagnes()
+      .then((ids) => actif && setSurTelephone(ids))
+      .catch(() => undefined);
+    return () => {
+      actif = false;
+    };
+  }, []);
+
+  // Sans la liste de l'API (chargement ou panne), on ne sait pas encore lesquelles sont terminées.
+  const terminees = campagnes || erreur ? surTelephone.filter((id) => !campagnes?.some((c) => c.id === id)) : [];
+
   return (
     <section>
       <h1>Mes campagnes</h1>
+      <AlerteSession expiree={sessionExpiree} />
       {erreur && (
         <p className="alerte" role="alert">
           {erreur}
@@ -49,6 +96,16 @@ export function Collecte() {
             </li>
           ))}
         </ul>
+      )}
+      {terminees.length > 0 && (
+        <>
+          <h2>{campagnes ? 'Campagnes terminées' : 'Photos sur ce téléphone'}</h2>
+          <ul className="campagnes">
+            {terminees.map((id) => (
+              <CampagneTerminee key={id} id={id} version={version} />
+            ))}
+          </ul>
+        </>
       )}
     </section>
   );

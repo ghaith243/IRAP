@@ -47,6 +47,7 @@ Cacher un lien du menu ne protège rien : l'API refuse (403) et la page aussi.
 | `GET /campaigns` | collecteur ou administrateur (voir ci-dessous) |
 | `GET /campaigns/:id` | collecteur ou administrateur (voir ci-dessous) |
 | `POST /campaigns`, `PATCH /campaigns/:id`, `DELETE /campaigns/:id` | administrateur |
+| `POST /campaigns/:id/photos` | collecteur (ses campagnes `en_cours` ou `terminee`) |
 | `PATCH /campaigns/:id/statut` | collecteur (ses campagnes) ou administrateur, selon la transition (voir ci-dessous) |
 
 | Écran | Rôles |

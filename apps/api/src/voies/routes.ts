@@ -63,7 +63,7 @@ function versDetail(r: RouteBase, nbCampagnes: number): RouteDetail {
       vitesseLimite: t.vitesseLimite,
       pietonsAttendus: t.pietonsAttendus === true,
       cyclistesAttendus: t.cyclistesAttendus === true,
-      geometrie: trancher(r.trace, r.pkDebut, t.pkDebut, t.pkFin),
+      geometrie: trancher(r.trace, r, t.pkDebut, t.pkFin),
     }));
   return {
     ...versResume(r, nbCampagnes, false),

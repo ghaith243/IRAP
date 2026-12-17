@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STATUTS_CAMPAGNE } from './domaine';
-import { photosAttendues, transitionsPossibles, TRANSITIONS_STATUT } from './campagnes';
+import { erreursEtendue, etendueCampagne, photosAttendues, transitionsPossibles, TRANSITIONS_STATUT } from './campagnes';
 
 describe('photosAttendues', () => {
   it('arrondi supérieur de (pkFin − pkDebut) / pas, plus 1', () => {
@@ -18,6 +18,26 @@ describe('photosAttendues', () => {
     expect(photosAttendues({ pkDebut: 0, pkFin: 0.28 }, 0.01)).toBe(29);
     expect(photosAttendues({ pkDebut: 0, pkFin: 10.4 }, 0.1)).toBe(105);
     expect(photosAttendues({ pkDebut: 0, pkFin: 0.7 }, 0.1)).toBe(8);
+  });
+});
+
+describe('étendue d’une campagne', () => {
+  const route = { pkDebut: 452.1, pkFin: 476.7 };
+
+  it('couvre toute la route sans PK précisés, sinon la partie demandée', () => {
+    expect(etendueCampagne({}, route)).toEqual(route);
+    expect(etendueCampagne({ pkDebut: null, pkFin: null }, route)).toEqual(route);
+    expect(etendueCampagne({ pkDebut: 455, pkFin: 458 }, route)).toEqual({ pkDebut: 455, pkFin: 458 });
+    expect(etendueCampagne({ pkDebut: 0 }, { pkDebut: 0, pkFin: 5 })).toEqual({ pkDebut: 0, pkFin: 5 });
+  });
+
+  it('refuse des PK hors de la route ou inversés', () => {
+    expect(erreursEtendue(route, route)).toBeNull();
+    expect(erreursEtendue({ pkDebut: 455, pkFin: 458 }, route)).toBeNull();
+    expect(erreursEtendue({ pkDebut: 0, pkFin: 458 }, route)).toHaveProperty('pkDebut');
+    expect(erreursEtendue({ pkDebut: 455, pkFin: 480 }, route)).toHaveProperty('pkFin');
+    expect(erreursEtendue({ pkDebut: 458, pkFin: 455 }, route)).toHaveProperty('pkFin');
+    expect(erreursEtendue({ pkDebut: 455, pkFin: 455 }, route)).toHaveProperty('pkFin');
   });
 });
 

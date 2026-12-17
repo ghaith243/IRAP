@@ -4,6 +4,8 @@
  */
 import {
   STATUTS_CAMPAGNE,
+  erreursEtendue,
+  etendueCampagne,
   photosAttendues,
   transitionsPossibles,
   verifierTroncons,
@@ -20,9 +22,10 @@ import { Router, type Request } from 'express';
 import mongoose from 'mongoose';
 import { exigerRole } from '../auth/middleware';
 import { repondreErreur } from '../erreurs';
+import { trancher } from '../geo/pk';
 import { Campaign, Photo, Route, User } from '../models';
 import { lirePrecisionMaxM } from './reglages';
-import { validerCampagne, type Champs } from './validation';
+import { validerCampagne, type Champs, type DonneesCampagne } from './validation';
 
 /**
  * Règle d'accès (docs/acces.md) : l'administrateur gère, le collecteur collecte.
@@ -60,6 +63,8 @@ interface CampagneLue {
   route: RouteLue | null;
   collecteur: { _id: mongoose.Types.ObjectId; nom: string } | null;
   sens: Sens;
+  pkDebut?: number | null;
+  pkFin?: number | null;
   date: Date;
   vehicule: string;
   pasPhotoKm: number;
@@ -68,7 +73,7 @@ interface CampagneLue {
 const enCampagne = (doc: unknown) => doc as CampagneLue;
 
 const tronconsComplets = (r: RouteLue) => verifierTroncons(r.pkDebut, r.pkFin, r.troncons ?? []).length === 0;
-const attendues = (r: RouteLue | null, pas: number) => (r ? photosAttendues(r, pas) : 0);
+const attendues = (c: CampagneLue) => (c.route ? photosAttendues(etendueCampagne(c, c.route), c.pasPhotoKm) : 0);
 
 /** Nombre de photos reçues par campagne (0 tant que l'envoi des photos, US-109, n'existe pas). */
 async function compterPhotos(ids: mongoose.Types.ObjectId[]): Promise<Map<string, number>> {
@@ -82,6 +87,7 @@ async function compterPhotos(ids: mongoose.Types.ObjectId[]): Promise<Map<string
 
 function versGestion(c: CampagneLue, photosRecues: number): CampagneGestion {
   return {
+    ...etendueCampagne(c, c.route ?? { pkDebut: 0, pkFin: 0 }),
     id: String(c._id),
     routeId: c.route ? String(c.route._id) : '',
     routeNom: c.route?.nom ?? '(route supprimée)',
@@ -92,7 +98,7 @@ function versGestion(c: CampagneLue, photosRecues: number): CampagneGestion {
     vehicule: c.vehicule,
     collecteur: { id: c.collecteur ? String(c.collecteur._id) : '', nom: c.collecteur?.nom ?? '(compte supprimé)' },
     photosRecues,
-    photosAttendues: attendues(c.route, c.pasPhotoKm),
+    photosAttendues: attendues(c),
   };
 }
 
@@ -125,6 +131,29 @@ async function controlerReferences(donnees: { route?: string; collecteur?: strin
     else if (!compte.roles.includes('collecteur')) champs.collecteur = 'Ce compte n’a pas le rôle collecteur';
   }
   return Object.keys(champs).length > 0 ? champs : null;
+}
+
+/**
+ * Contrôle et complète les PK de la campagne avec ceux de sa route. Les PK non précisés gardent leur valeur actuelle,
+ * ou prennent toute la route (création, ou changement de route). Renvoie les champs fautifs, sinon null.
+ */
+async function fixerEtendue(
+  donnees: DonneesCampagne,
+  actuelle?: { route: unknown; pkDebut?: number | null; pkFin?: number | null },
+): Promise<Champs | null> {
+  const changeRoute = donnees.route !== undefined && donnees.route !== String(actuelle?.route);
+  if (!changeRoute && donnees.pkDebut === undefined && donnees.pkFin === undefined) return null;
+  const route = await Route.findById(donnees.route ?? actuelle?.route).select('pkDebut pkFin').lean();
+  if (!route) return { route: 'Cette route n’existe pas' };
+  const base = changeRoute ? {} : { pkDebut: actuelle?.pkDebut, pkFin: actuelle?.pkFin };
+  const etendue = etendueCampagne(
+    { pkDebut: donnees.pkDebut ?? base.pkDebut, pkFin: donnees.pkFin ?? base.pkFin },
+    route,
+  );
+  const erreurs = erreursEtendue(etendue, route);
+  if (erreurs) return { ...erreurs };
+  Object.assign(donnees, etendue);
+  return null;
 }
 
 const FILTRES_LISTE = ['statut', 'route', 'collecteur', 'vue'] as const;
@@ -193,10 +222,13 @@ export function routesCampagnes(): Router {
       if (!c || !c.route) return introuvable(res);
 
       const photos = await compterPhotos([c._id]);
+      const etendue = etendueCampagne(c, c.route);
       const detail: CampagneDetail = {
         campagne: {
           id: String(c._id),
           sens: c.sens,
+          ...etendue,
+          trace: trancher(c.route.trace, c.route, etendue.pkDebut, etendue.pkFin) ?? c.route.trace,
           date: c.date.toISOString(),
           vehicule: c.vehicule,
           pasPhotoKm: c.pasPhotoKm,
@@ -212,7 +244,7 @@ export function routesCampagnes(): Router {
           trace: { type: 'LineString', coordinates: c.route.trace.coordinates },
           tronconsComplets: tronconsComplets(c.route),
         },
-        avancement: { photosRecues: photos.get(String(c._id)) ?? 0, photosAttendues: attendues(c.route, c.pasPhotoKm) },
+        avancement: { photosRecues: photos.get(String(c._id)) ?? 0, photosAttendues: attendues(c) },
         transitionsPossibles: transitionsPossibles(c.statut, {
           roles: req.utilisateur!.roles,
           estSonCollecteur: c.collecteur !== null && String(c.collecteur._id) === req.utilisateur!.id,
@@ -231,6 +263,8 @@ export function routesCampagnes(): Router {
       if ('champs' in verdict) return requeteInvalide(res, verdict.champs);
       const refus = await controlerReferences(verdict.donnees);
       if (refus) return requeteInvalide(res, refus);
+      const refusPk = await fixerEtendue(verdict.donnees);
+      if (refusPk) return requeteInvalide(res, refusPk);
 
       const creee = await Campaign.create({ ...verdict.donnees, statut: 'preparee' });
       res.status(201).json(await reponseGestion(creee._id, true));
@@ -242,7 +276,7 @@ export function routesCampagnes(): Router {
   routeur.patch('/:id', admin, async (req, res, next) => {
     try {
       if (!mongoose.isValidObjectId(req.params.id)) return introuvable(res);
-      const campagne = await Campaign.findById(req.params.id).select('statut').lean();
+      const campagne = await Campaign.findById(req.params.id).select('statut route pkDebut pkFin').lean();
       if (!campagne) return introuvable(res);
 
       const verdict = validerCampagne(req.body, false);
@@ -256,6 +290,8 @@ export function routesCampagnes(): Router {
       }
       const refus = await controlerReferences(verdict.donnees);
       if (refus) return requeteInvalide(res, refus);
+      const refusPk = await fixerEtendue(verdict.donnees, campagne);
+      if (refusPk) return requeteInvalide(res, refusPk);
 
       // Le statut est relu dans la condition : si la collecte a démarré entre-temps, on refuse plutôt que d'écraser.
       const filtre: Record<string, unknown> = autres.length > 0 ? { _id: campagne._id, statut: 'preparee' } : { _id: campagne._id };

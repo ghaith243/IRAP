@@ -133,15 +133,12 @@ describe('GET /routes/:id', () => {
     expect(res.body.tronconsComplets).toBe(false);
   });
 
-  it('met geometrie à null pour un tronçon que le tracé n’atteint pas', async () => {
+  it('répartit un tracé plus court sur tous les PK : chaque tronçon a sa géométrie', async () => {
     const { app, cookie } = await session(['collecteur']);
     const r = await creerRoute({ pkFin: 10, trace: trace(5), troncons: [tronconUnique(0, 4), tronconUnique(4, 10)] });
     const res = await request(app).get(`/api/v1/routes/${r._id}`).set('Cookie', cookie);
     expect(res.body.troncons[0].geometrie).not.toBeNull();
-    expect(longueurKm(res.body.troncons[1].geometrie)).toBeCloseTo(1, 1);
-    const hors = await creerRoute({ nom: 'RN-court', pkFin: 10, trace: trace(5), troncons: [tronconUnique(0, 5), tronconUnique(8, 10)] });
-    const res2 = await request(app).get(`/api/v1/routes/${hors._id}`).set('Cookie', cookie);
-    expect(res2.body.troncons[1].geometrie).toBeNull();
+    expect(longueurKm(res.body.troncons[1].geometrie)).toBeCloseTo(3, 1); // 6 km de PK sur 10, pour 5 km de tracé
   });
 
   it('404 pour un identifiant invalide ou inconnu', async () => {

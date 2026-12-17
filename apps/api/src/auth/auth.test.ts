@@ -140,6 +140,12 @@ describe('POST /auth/login', () => {
     expect(res.body.code).toBe('trop_de_tentatives');
   });
 
+  it('ne compte pas les connexions réussies : 12 de suite passent', async () => {
+    await creerUtilisateur();
+    const app = nouvelleApp();
+    for (let i = 1; i <= 12; i++) expect((await login(app, 'aicha@irap.local', MOT_DE_PASSE)).status).toBe(200);
+  });
+
   it('compte l’adresse réelle donnée par un proxy privé (X-Forwarded-For)', async () => {
     await creerUtilisateur();
     const app = nouvelleApp();

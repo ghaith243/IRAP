@@ -5,6 +5,9 @@ const campaignSchema = new Schema(
   {
     route: { type: Schema.Types.ObjectId, ref: 'Route', required: true },
     sens: { type: String, enum: [...SENS], required: true },
+    // Partie de la route à photographier. null (campagnes d'avant ces champs) : toute la route.
+    pkDebut: { type: Number, default: null, min: 0 },
+    pkFin: { type: Number, default: null, min: 0 },
     date: { type: Date, required: true },
     vehicule: { type: String, trim: true, default: '' },
     pasPhotoKm: { type: Number, default: 0.1, min: 0.01, max: 1 },

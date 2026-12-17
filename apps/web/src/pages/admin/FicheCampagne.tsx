@@ -8,7 +8,7 @@ import { FormulaireCampagne } from '../../campagnes/FormulaireCampagne';
 import { LIBELLE_SENS_LONG, LIBELLE_STATUT, dateChamp, dateFr } from '../../campagnes/libelles';
 import { useReferences } from '../../campagnes/references';
 import { messageErreur } from '../../erreurs';
-import { nombre } from '../../format';
+import { nombre, pk } from '../../format';
 
 export function FicheCampagne() {
   const { id } = useParams();
@@ -106,6 +106,10 @@ export function FicheCampagne() {
         <dd>
           <Link to={`/admin/routes/${route.id}`}>{route.nom}</Link> ({route.classe}, PK {nombre(route.pkDebut, 1)} à {nombre(route.pkFin, 1)})
         </dd>
+        <dt>Partie à photographier</dt>
+        <dd>
+          PK {pk(campagne.pkDebut)} à {pk(campagne.pkFin)}
+        </dd>
         <dt>Sens</dt>
         <dd>{LIBELLE_SENS_LONG[campagne.sens]}</dd>
         <dt>Date</dt>
@@ -160,6 +164,8 @@ export function FicheCampagne() {
             id: campagne.id,
             routeId: route.id,
             sens: campagne.sens,
+            pkDebut: campagne.pkDebut,
+            pkFin: campagne.pkFin,
             date: dateChamp(campagne.date),
             vehicule: campagne.vehicule,
             pasPhotoKm: campagne.pasPhotoKm,

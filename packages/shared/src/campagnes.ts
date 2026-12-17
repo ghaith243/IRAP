@@ -19,6 +19,11 @@ export interface CampagneDetail {
   campagne: {
     id: string;
     sens: Sens;
+    /** Partie de la route à photographier (toute la route par défaut). */
+    pkDebut: number;
+    pkFin: number;
+    /** Tracé de cette partie, dans le sens des PK croissants. */
+    trace: LigneGeoJSON;
     date: string;
     vehicule: string;
     pasPhotoKm: number;
@@ -52,6 +57,8 @@ export interface Avancement {
 /** Une campagne dans la liste de l'administrateur (GET /campaigns). */
 export interface CampagneGestion extends CampagneResume, Avancement {
   routeId: string;
+  pkDebut: number;
+  pkFin: number;
   collecteur: { id: string; nom: string };
 }
 
@@ -68,6 +75,9 @@ export const PAS_PHOTO_MAX_KM = 1;
 export interface CorpsNouvelleCampagne {
   route: string;
   sens: Sens;
+  /** Partie de la route à photographier ; absents : du début à la fin de la route. */
+  pkDebut?: number;
+  pkFin?: number;
   /** Date ISO 8601 (« 2026-12-20 » ou date et heure). */
   date: string;
   vehicule?: string;
@@ -78,8 +88,33 @@ export interface CorpsNouvelleCampagne {
 /** Tant que la campagne est préparée, tous les champs ; ensuite seulement `vehicule`. */
 export type CorpsModificationCampagne = Partial<CorpsNouvelleCampagne>;
 
+/** Deux PK qui bornent une route ou une partie de route. */
+export interface EtenduePk {
+  pkDebut: number;
+  pkFin: number;
+}
+
+/** Partie de la route couverte par une campagne : toute la route si ses PK ne sont pas précisés. */
+export function etendueCampagne(
+  campagne: { pkDebut?: number | null; pkFin?: number | null },
+  route: EtenduePk,
+): EtenduePk {
+  return { pkDebut: campagne.pkDebut ?? route.pkDebut, pkFin: campagne.pkFin ?? route.pkFin };
+}
+
+/** Champs fautifs si l'étendue sort de la route ou si ses PK sont inversés, sinon null. */
+export function erreursEtendue(etendue: EtenduePk, route: EtenduePk): Partial<Record<'pkDebut' | 'pkFin', string>> | null {
+  const bornes = `entre ${route.pkDebut} et ${route.pkFin}`;
+  const dansLaRoute = (pk: number) => pk >= route.pkDebut && pk <= route.pkFin;
+  const erreurs: Partial<Record<'pkDebut' | 'pkFin', string>> = {};
+  if (!dansLaRoute(etendue.pkDebut)) erreurs.pkDebut = `Le PK de début doit être ${bornes}`;
+  if (!dansLaRoute(etendue.pkFin)) erreurs.pkFin = `Le PK de fin doit être ${bornes}`;
+  else if (etendue.pkFin <= etendue.pkDebut) erreurs.pkFin = 'Le PK de fin doit être supérieur au PK de début';
+  return Object.keys(erreurs).length > 0 ? erreurs : null;
+}
+
 /**
- * Nombre de photos attendues sur une route : arrondi supérieur de (pkFin − pkDebut) / pas, plus 1.
+ * Nombre de photos attendues sur une route ou une partie de route : arrondi supérieur de (pkFin − pkDebut) / pas, plus 1.
  * Le quotient est arrondi au millionième avant le plafond : 10,4 / 0,1 vaut 104,00000000000001 en virgule
  * flottante, et il ne faut pas compter une photo de plus pour cela.
  */

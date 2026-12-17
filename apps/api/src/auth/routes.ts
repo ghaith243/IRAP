@@ -31,12 +31,14 @@ export function erreursCorpsConnexion(corps: unknown): Record<string, string> | 
 export function routesAuth(auth: ConfigAuth): Router {
   const routeur = Router();
 
-  // 10 essais (réussis ou non) par 15 min et par adresse IP. Le compteur est propre à cette application,
+  // 10 essais (échoués seulement) par 15 min et par adresse IP. Le compteur est propre à cette application,
   // et chaque route a le sien : changer de mot de passe ne consomme pas les essais de connexion.
   const creerLimiteur = () =>
     rateLimit({
       windowMs: auth.fenetreMs,
       limit: auth.limiteEssais,
+      // Une connexion réussie ne compte pas : toute l’équipe peut partager le même Wi-Fi pendant la démo.
+      skipSuccessfulRequests: true,
       standardHeaders: 'draft-7',
       legacyHeaders: false,
       handler: (_req, res) =>

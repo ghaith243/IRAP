@@ -87,6 +87,22 @@ describe('POST /campaigns', () => {
     expect(res.body).toMatchObject({ sens: 'retour', pasPhotoKm: 0.1, vehicule: '' });
   });
 
+  it('couvre toute la route par défaut, ou seulement les PK demandés', async () => {
+    const { app, cookie } = await session(['administrateur']);
+    const r = await route();
+    const col = await creerCompte(['collecteur']);
+    const post = (extra: Record<string, unknown>) => request(app).post('/api/v1/campaigns').set('Cookie', cookie).send(corps(r, col, extra));
+    expect((await post({})).body).toMatchObject({ pkDebut: 0, pkFin: 12.4 });
+    const partielle = await post({ pkDebut: 5, pkFin: 8 });
+    expect(partielle.status).toBe(201);
+    expect(partielle.body).toMatchObject({ pkDebut: 5, pkFin: 8, photosAttendues: 31 });
+    for (const [extra, champ] of [[{ pkDebut: 8, pkFin: 5 }, 'pkFin'], [{ pkFin: 13 }, 'pkFin'], [{ pkDebut: -1 }, 'pkDebut'], [{ pkDebut: '5' }, 'pkDebut']] as const) {
+      const res = await post(extra);
+      expect(res.status, JSON.stringify(extra)).toBe(400);
+      expect(res.body.details[champ]).toBeDefined();
+    }
+  });
+
   it('crée quand même une campagne sur une route aux tronçons incomplets, avec un avertissement', async () => {
     const { app, cookie } = await session(['administrateur']);
     const r = await route('RN-incomplete', { troncons: [{ pkDebut: 0, pkFin: 5, vitesseLimite: 50 }] });
@@ -304,6 +320,17 @@ describe('PATCH /campaigns/:id', () => {
     });
   });
 
+  it('modifie les PK, et reprend toute la route quand la route change', async () => {
+    const { app, cookie } = await session(['administrateur']);
+    const r1 = await route('RN-un');
+    const r2 = await route('RN-deux', { pkFin: 5 });
+    const col = await creerCompte(['collecteur']);
+    const c = await campagne(col._id, r1); // sans PK, comme les campagnes d'avant ces champs
+    expect((await patch(app, cookie, c._id, { pkDebut: 6 })).body).toMatchObject({ pkDebut: 6, pkFin: 12.4 });
+    expect((await patch(app, cookie, c._id, { pkFin: 4 })).status).toBe(400);
+    expect((await patch(app, cookie, c._id, { route: String(r2._id) })).body).toMatchObject({ pkDebut: 0, pkFin: 5 });
+  });
+
   it('changer de collecteur retire la campagne de l’appli de l’ancien et l’ajoute dans celle du nouveau', async () => {
     const { app, cookie } = await session(['administrateur']);
     const r = await route();
@@ -328,7 +355,7 @@ describe('PATCH /campaigns/:id', () => {
     const autre = await creerCompte(['collecteur']);
     for (const statut of ['en_cours', 'terminee', 'validee'] as const) {
       const c = await campagne(col._id, r, { statut, vehicule: 'avant' });
-      for (const refuse of [{ sens: 'retour' }, { pasPhotoKm: 0.5 }, { date: '2027-01-01' }, { route: String(r._id) }, { collecteur: String(autre._id) }, { vehicule: 'x', sens: 'retour' }]) {
+      for (const refuse of [{ sens: 'retour' }, { pkDebut: 1 }, { pasPhotoKm: 0.5 }, { date: '2027-01-01' }, { route: String(r._id) }, { collecteur: String(autre._id) }, { vehicule: 'x', sens: 'retour' }]) {
         const res = await patch(app, cookie, c._id, refuse);
         expect(res.status, `${statut} ${JSON.stringify(refuse)}`).toBe(409);
         expect(res.body.code).toBe('campagne_demarree');

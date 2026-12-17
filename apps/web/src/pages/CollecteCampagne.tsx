@@ -15,6 +15,7 @@ import { vitesseSimulee } from '../collecte/simulation';
 import type { SourceCamera, SourceGps } from '../collecte/sources';
 import { construireMetadonnees, demanderPersistance, resumeEspace, stockagePhotos } from '../collecte/stockage';
 import { msVersKmh, nombre, taille } from '../collecte/format';
+import { pk } from '../format';
 
 type Etat = 'preparation' | 'en_cours' | 'pause';
 type CausePause = 'manuelle' | 'arriere_plan';
@@ -73,7 +74,8 @@ export function CollecteCampagne() {
 
   // Valeurs stables : un changement de statut de la campagne ne doit pas relancer le GPS (ni le faux GPS de la simulation).
   const routeId = detail?.route.id;
-  const trace = detail?.route.trace;
+  // La partie de la route à photographier : c'est elle que suit le faux GPS de la simulation.
+  const trace = detail?.campagne.trace;
   const sens = detail?.campagne.sens;
 
   // Le compteur de photos reprend ce qui est déjà stocké sur le téléphone pour cette campagne.
@@ -284,7 +286,8 @@ export function CollecteCampagne() {
           )}
           <h1>{route.nom}</h1>
           <p className="discret">
-            {campagne.sens} · {new Date(campagne.date).toLocaleDateString('fr-FR')} · une photo tous les{' '}
+            Du PK {pk(campagne.sens === 'aller' ? campagne.pkDebut : campagne.pkFin)} au PK{' '}
+            {pk(campagne.sens === 'aller' ? campagne.pkFin : campagne.pkDebut)} · {campagne.sens} · {new Date(campagne.date).toLocaleDateString('fr-FR')} · une photo tous les{' '}
             {nombre(campagne.pasPhotoKm * 1000)} m
             {campagne.vehicule && ` · ${campagne.vehicule}`}
           </p>

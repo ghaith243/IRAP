@@ -7,7 +7,7 @@ import { Avancement } from '../../campagnes/Avancement';
 import { LIBELLE_SENS, LIBELLE_STATUT, dateFr } from '../../campagnes/libelles';
 import { useReferences } from '../../campagnes/references';
 import { messageErreur } from '../../erreurs';
-import { nombre } from '../../format';
+import { nombre, pk } from '../../format';
 
 export function Campagnes() {
   const { references, erreur: erreurReferences } = useReferences();
@@ -110,6 +110,10 @@ export function Campagnes() {
                 <tr key={c.id}>
                   <td data-libelle="Route">
                     <Link to={`/admin/campagnes/${c.id}`}>{c.routeNom}</Link>
+                    <span className="discret">
+                      {' '}
+                      · PK {pk(c.pkDebut)} à {pk(c.pkFin)}
+                    </span>
                     {c.vehicule && <span className="discret"> · {c.vehicule}</span>}
                   </td>
                   <td data-libelle="Sens">{LIBELLE_SENS[c.sens]}</td>

@@ -7,13 +7,15 @@ export type Champs = Record<string, string>;
 export interface DonneesCampagne {
   route?: string;
   sens?: Sens;
+  pkDebut?: number;
+  pkFin?: number;
   date?: Date;
   vehicule?: string;
   pasPhotoKm?: number;
   collecteur?: string;
 }
 
-const CHAMPS = ['route', 'sens', 'date', 'vehicule', 'pasPhotoKm', 'collecteur'] as const;
+const CHAMPS = ['route', 'sens', 'pkDebut', 'pkFin', 'date', 'vehicule', 'pasPhotoKm', 'collecteur'] as const;
 const VEHICULE_MAX = 100;
 const estNombre = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 const estIdentifiant = (x: unknown): x is string => typeof x === 'string' && /^[0-9a-f]{24}$/i.test(x) && mongoose.isValidObjectId(x);
@@ -50,6 +52,12 @@ export function validerCampagne(corps: unknown, complet: boolean): { donnees: Do
   if (present('sens')) {
     if (typeof c.sens !== 'string' || !(SENS as readonly string[]).includes(c.sens)) champs.sens = `Le sens doit être ${SENS.join(' ou ')}`;
     else donnees.sens = c.sens as Sens;
+  }
+  // Facultatifs : sans eux, la campagne couvre toute la route. Les bornes sont contrôlées avec la route (routes.ts).
+  for (const cle of ['pkDebut', 'pkFin'] as const) {
+    if (c[cle] === undefined) continue;
+    if (!estNombre(c[cle]) || c[cle] < 0) champs[cle] = 'Le PK est un nombre positif, en km';
+    else donnees[cle] = c[cle];
   }
   if (present('date')) {
     const date = lireDate(c.date);

@@ -1,7 +1,7 @@
 /**
  * Référencement linéaire le long du tracé d'une route (TS-04, F1.7, F4.4).
  * Le tracé est une LineString orientée du PK de début vers le PK de fin :
- * le PK d'un point = PK de début + distance le long du tracé jusqu'au point projeté.
+ * le PK d'un point = PK de début + distance le long du tracé jusqu'au point projeté, ramenée à l'échelle des PK.
  */
 import type { LigneGeoJSON } from '@irap/shared';
 import { along, length, lineSliceAlong, lineString, nearestPointOnLine, point } from '@turf/turf';
@@ -20,31 +20,51 @@ export function longueurKm(trace: LigneGeoJSON): number {
   return length(ligne(trace), KM);
 }
 
+/** Étendue d'une route : les PK de ses deux extrémités. */
+export interface Etendue {
+  pkDebut: number;
+  pkFin: number;
+}
+
+/**
+ * Kilomètres de tracé pour 1 km de PK. Le tracé ne mesure jamais exactement pkFin − pkDebut (jusqu'à 2 % d'écart) :
+ * l'écart est réparti sur toute la route, pour que le bout du tracé tombe exactement sur le PK de fin.
+ */
+function echelle(longueurTrace: number, route: Etendue): number {
+  if (route.pkFin <= route.pkDebut) throw new Error('Le PK de fin doit être supérieur au PK de début');
+  return longueurTrace / (route.pkFin - route.pkDebut);
+}
+
 /** PK d'une position GPS et sa distance au tracé (en mètres). */
 export function pkDepuisPosition(
   trace: LigneGeoJSON,
-  pkDebut: number,
+  route: Etendue,
   lon: number,
   lat: number,
 ): { pk: number; distanceAuTraceM: number } {
-  const projete = nearestPointOnLine(ligne(trace), point([lon, lat]), KM);
+  const l = ligne(trace);
+  const projete = nearestPointOnLine(l, point([lon, lat]), KM);
   const props = projete.properties as Record<string, number | undefined>;
   // Turf 7 : totalDistance / pointDistance (anciens noms : location / dist).
   const leLongKm = props.totalDistance ?? props.location ?? 0;
   const ecartKm = props.pointDistance ?? props.dist ?? 0;
-  return { pk: auMetre(pkDebut + leLongKm), distanceAuTraceM: Math.round(ecartKm * 1000 * 10) / 10 };
+  const pk = route.pkDebut + leLongKm / echelle(length(l, KM), route);
+  return { pk: auMetre(Math.min(pk, route.pkFin)), distanceAuTraceM: Math.round(ecartKm * 1000 * 10) / 10 };
 }
 
 /** Position [longitude, latitude] d'un PK sur le tracé. */
-export function positionDepuisPk(trace: LigneGeoJSON, pkDebut: number, pk: number): [number, number] {
-  const distance = Math.min(Math.max(pk - pkDebut, 0), longueurKm(trace));
-  const p = along(ligne(trace), distance, KM);
+export function positionDepuisPk(trace: LigneGeoJSON, route: Etendue, pk: number): [number, number] {
+  const l = ligne(trace);
+  const total = length(l, KM);
+  const distance = Math.min(Math.max((pk - route.pkDebut) * echelle(total, route), 0), total);
+  const p = along(l, distance, KM);
   return p.geometry.coordinates as [number, number];
 }
 
-/** Numéro du segment (ou de la section) qui contient ce PK. */
-export function numeroSegment(pk: number, pkDebut: number, pasKm: number): number {
-  return Math.max(0, Math.floor((pk - pkDebut) / pasKm + 1e-9));
+/** Numéro du segment (ou de la section) qui contient ce PK. Le PK de fin appartient au dernier segment. */
+export function numeroSegment(pk: number, etendue: Etendue, pasKm: number): number {
+  const dernier = Math.ceil((etendue.pkFin - etendue.pkDebut) / pasKm - 1e-9) - 1;
+  return Math.min(dernier, Math.max(0, Math.floor((pk - etendue.pkDebut) / pasKm + 1e-9)));
 }
 
 export interface Morceau {
@@ -55,23 +75,24 @@ export interface Morceau {
 }
 
 /**
- * Découpe le tracé entre pkDebut et pkFin en morceaux de pasKm (segments de 0,1 km
- * ou sections de 1 km). Le dernier morceau garde sa vraie longueur.
- * Si le tracé est plus court que pkFin − pkDebut, le découpage s'arrête au bout du tracé.
+ * Découpe un tracé qui va de pkDebut à pkFin en morceaux de pasKm (segments de 0,1 km ou sections de 1 km),
+ * mesurés en PK. Le dernier morceau garde sa vraie longueur et finit au bout du tracé.
+ * Pour une campagne qui ne couvre qu'une partie de la route : découper d'abord le tracé avec trancher().
  */
 export function decouper(trace: LigneGeoJSON, pkDebut: number, pkFin: number, pasKm: number): Morceau[] {
   if (pasKm <= 0) throw new Error('Le pas doit être positif');
-  if (pkFin <= pkDebut) throw new Error('Le PK de fin doit être supérieur au PK de début');
 
   const l = ligne(trace);
-  const longueurUtile = Math.min(pkFin - pkDebut, length(l, KM));
-  const nombre = Math.ceil(longueurUtile / pasKm - 1e-9);
+  const total = length(l, KM);
+  const facteur = echelle(total, { pkDebut, pkFin });
+  const etendueKm = pkFin - pkDebut;
+  const nombre = Math.ceil(etendueKm / pasKm - 1e-9);
   const morceaux: Morceau[] = [];
 
   for (let i = 0; i < nombre; i++) {
     const debut = i * pasKm;
-    const fin = Math.min((i + 1) * pasKm, longueurUtile);
-    const tranche = lineSliceAlong(l, debut, fin, KM);
+    const fin = Math.min((i + 1) * pasKm, etendueKm);
+    const tranche = lineSliceAlong(l, debut * facteur, Math.min(fin * facteur, total), KM);
     morceaux.push({
       numero: i,
       pkDebut: auMetre(pkDebut + debut),
@@ -83,14 +104,15 @@ export function decouper(trace: LigneGeoJSON, pkDebut: number, pkFin: number, pa
 }
 
 /**
- * Portion du tracé entre deux PK (le tracé d'un tronçon de route, US-104). Les distances se comptent
- * depuis le PK de début de la route, comme pour decouper. null si le tracé n'atteint pas ces PK.
+ * Portion du tracé d'une route entre deux PK (tronçon, US-104, ou partie couverte par une campagne, US-105).
+ * null si ces PK sont hors de la route.
  */
-export function trancher(trace: LigneGeoJSON, pkDebutRoute: number, pkDebut: number, pkFin: number): LigneGeoJSON | null {
+export function trancher(trace: LigneGeoJSON, route: Etendue, pkDebut: number, pkFin: number): LigneGeoJSON | null {
   const l = ligne(trace);
   const total = length(l, KM);
-  const debut = Math.max(0, pkDebut - pkDebutRoute);
-  const fin = Math.min(total, pkFin - pkDebutRoute);
+  const facteur = echelle(total, route);
+  const debut = Math.max(0, (pkDebut - route.pkDebut) * facteur);
+  const fin = Math.min(total, (pkFin - route.pkDebut) * facteur);
   if (fin - debut < 1e-6) return null;
   const tranche = lineSliceAlong(l, debut, fin, KM);
   return { type: 'LineString', coordinates: tranche.geometry.coordinates as [number, number][] };

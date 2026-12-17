@@ -97,7 +97,7 @@ async function main() {
   );
 
   const reperes = (values['controle-pk'] ?? []).map((pk) => {
-    const [lon, lat] = positionDepuisPk(trace, pkDebut, Number(pk));
+    const [lon, lat] = positionDepuisPk(trace, { pkDebut, pkFin }, Number(pk));
     console.log(`Repère : le PK ${pk} tombe en ${lat.toFixed(6)},${lon.toFixed(6)}`);
     return {
       type: 'Feature',

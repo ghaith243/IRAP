@@ -4,6 +4,7 @@ import {
   PAS_PHOTO_MAX_KM,
   PAS_PHOTO_MIN_KM,
   SENS,
+  erreursEtendue,
   photosAttendues,
   type CorpsModificationCampagne,
   type CorpsNouvelleCampagne,
@@ -14,7 +15,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { appelApi } from '../api';
 import { messageErreur, nombreOuNull } from '../erreurs';
-import { nombre } from '../format';
+import { nombre, pk } from '../format';
 import { LIBELLE_SENS_LONG, aujourdhui } from './libelles';
 import type { References } from './references';
 
@@ -22,6 +23,8 @@ export interface ValeursCampagne {
   id: string;
   routeId: string;
   sens: Sens;
+  pkDebut: number;
+  pkFin: number;
   /** Jour au format AAAA-MM-JJ. */
   date: string;
   vehicule: string;
@@ -43,6 +46,8 @@ export function FormulaireCampagne({
 }) {
   const [routeId, setRouteId] = useState(campagne?.routeId ?? '');
   const [sens, setSens] = useState<Sens>(campagne?.sens ?? 'aller');
+  const [pkDebut, setPkDebut] = useState(campagne ? pk(campagne.pkDebut) : '');
+  const [pkFin, setPkFin] = useState(campagne ? pk(campagne.pkFin) : '');
   const [date, setDate] = useState(campagne?.date ?? aujourdhui());
   const [vehicule, setVehicule] = useState(campagne?.vehicule ?? '');
   const [pas, setPas] = useState(String(campagne?.pasPhotoKm ?? PAS_PHOTO_DEFAUT_KM).replace('.', ','));
@@ -53,17 +58,30 @@ export function FormulaireCampagne({
   const route = references.routes.find((r) => r.id === routeId);
   const pasKm = nombreOuNull(pas);
   const pasValide = pasKm !== null && pasKm >= PAS_PHOTO_MIN_KM && pasKm <= PAS_PHOTO_MAX_KM;
-  const attendues = route && pasValide ? photosAttendues(route, pasKm) : null;
+  const debutKm = nombreOuNull(pkDebut);
+  const finKm = nombreOuNull(pkFin);
+  const etendue = debutKm !== null && finKm !== null ? { pkDebut: debutKm, pkFin: finKm } : null;
+  const erreursPk = !route ? null : etendue ? erreursEtendue(etendue, route) : { pkDebut: 'Le PK de début et le PK de fin sont obligatoires' };
+  const pkValides = route !== undefined && etendue !== null && erreursPk === null;
+  const attendues = pkValides && pasValide ? photosAttendues(etendue, pasKm) : null;
   // Le collecteur actuel reste proposé même si son compte a été désactivé depuis.
   const collecteurs =
     campagne && !references.collecteurs.some((c) => c.id === campagne.collecteur.id)
       ? [...references.collecteurs, { id: campagne.collecteur.id, nom: `${campagne.collecteur.nom} (désactivé)` }]
       : references.collecteurs;
-  const complet = routeId !== '' && collecteurId !== '' && date !== '' && pasValide;
+  const complet = routeId !== '' && collecteurId !== '' && date !== '' && pasValide && pkValides;
+
+  /** Une nouvelle route propose toute sa longueur. */
+  function choisirRoute(id: string) {
+    setRouteId(id);
+    const choisie = references.routes.find((r) => r.id === id);
+    setPkDebut(choisie ? pk(choisie.pkDebut) : '');
+    setPkFin(choisie ? pk(choisie.pkFin) : '');
+  }
 
   async function soumettre(e: FormEvent) {
     e.preventDefault();
-    if (!complet || pasKm === null) return;
+    if (!complet || pasKm === null || etendue === null) return;
     setErreur(null);
     setEnvoi(true);
     try {
@@ -72,6 +90,8 @@ export function FormulaireCampagne({
         const corps: CorpsModificationCampagne = {};
         if (routeId !== campagne.routeId) corps.route = routeId;
         if (sens !== campagne.sens) corps.sens = sens;
+        if (corps.route !== undefined || etendue.pkDebut !== campagne.pkDebut) corps.pkDebut = etendue.pkDebut;
+        if (corps.route !== undefined || etendue.pkFin !== campagne.pkFin) corps.pkFin = etendue.pkFin;
         if (date !== campagne.date) corps.date = date;
         if (vehicule.trim() !== campagne.vehicule) corps.vehicule = vehicule.trim();
         if (pasKm !== campagne.pasPhotoKm) corps.pasPhotoKm = pasKm;
@@ -79,7 +99,7 @@ export function FormulaireCampagne({
         if (Object.keys(corps).length === 0) return annuler();
         termine(await appelApi<ReponseCampagne>(`/campaigns/${campagne.id}`, { methode: 'PATCH', corps }));
       } else {
-        const corps: CorpsNouvelleCampagne = { route: routeId, sens, date, vehicule: vehicule.trim(), pasPhotoKm: pasKm, collecteur: collecteurId };
+        const corps: CorpsNouvelleCampagne = { route: routeId, sens, ...etendue, date, vehicule: vehicule.trim(), pasPhotoKm: pasKm, collecteur: collecteurId };
         termine(await appelApi<ReponseCampagne>('/campaigns', { methode: 'POST', corps }));
       }
     } catch (err) {
@@ -91,7 +111,7 @@ export function FormulaireCampagne({
   return (
     <form className="formulaire-compte" onSubmit={soumettre} noValidate aria-label={campagne ? 'Modifier la campagne' : 'Nouvelle campagne'}>
       <label htmlFor="campagne-route">Route</label>
-      <select id="campagne-route" value={routeId} onChange={(e) => setRouteId(e.target.value)}>
+      <select id="campagne-route" value={routeId} onChange={(e) => choisirRoute(e.target.value)}>
         <option value="">— Choisir une route —</option>
         {references.routes.map((r) => (
           <option key={r.id} value={r.id}>
@@ -103,6 +123,16 @@ export function FormulaireCampagne({
         <p className="alerte" role="status" data-testid="alerte-troncons">
           Les tronçons de cette route sont incomplets : le calcul des étoiles aura besoin qu’ils couvrent toute la route. La campagne peut
           être créée, mais <Link to={`/admin/routes/${route.id}`}>complétez ses tronçons</Link> avant de calculer les étoiles.
+        </p>
+      )}
+
+      <label htmlFor="campagne-pk-debut">PK de début</label>
+      <input id="campagne-pk-debut" inputMode="decimal" value={pkDebut} onChange={(e) => setPkDebut(e.target.value)} disabled={!route} />
+      <label htmlFor="campagne-pk-fin">PK de fin</label>
+      <input id="campagne-pk-fin" inputMode="decimal" value={pkFin} onChange={(e) => setPkFin(e.target.value)} disabled={!route} />
+      {erreursPk && (
+        <p className="alerte" role="status" data-testid="erreur-pk">
+          {Object.values(erreursPk).join(' ; ')}
         </p>
       )}
 
@@ -128,8 +158,8 @@ export function FormulaireCampagne({
         {!pasValide
           ? `Le pas va de ${nombre(PAS_PHOTO_MIN_KM, 2)} à ${nombre(PAS_PHOTO_MAX_KM)} km.`
           : attendues === null
-            ? 'Choisissez une route pour connaître le nombre de photos attendues.'
-            : `${nombre(attendues)} photos attendues (de ${nombre(route!.pkDebut, 1)} à ${nombre(route!.pkFin, 1)} km, une photo tous les ${nombre(pasKm! * 1000)} m, plus la photo de départ).`}
+            ? 'Choisissez une route et des PK valides pour connaître le nombre de photos attendues.'
+            : `${nombre(attendues)} photos attendues (du PK ${pk(etendue!.pkDebut)} au PK ${pk(etendue!.pkFin)}, une photo tous les ${nombre(pasKm! * 1000)} m, plus la photo de départ).`}
       </p>
 
       <label htmlFor="campagne-collecteur">Collecteur</label>

@@ -2,7 +2,7 @@
 
 > **Tracés provisoires.** Les PK de ces tracés sont **interpolés** : le tracé suit la route OpenStreetMap
 > entre un point de départ et un point d'arrivée, et le PK d'un point se déduit de la distance parcourue
-> depuis le PK de début. Ils ne reposent pas sur des bornes kilométriques relevées sur le terrain.
+> depuis le PK de début, l'écart de longueur étant réparti sur toute la route. Ils ne reposent pas sur des bornes kilométriques relevées sur le terrain.
 > Ils sont à **remplacer par les coordonnées de l'enquête ONSR** dès que celles-ci sont disponibles.
 
 Chaque fichier est une Feature GeoJSON (LineString orientée du PK de début vers le PK de fin),
@@ -30,7 +30,7 @@ dans la zone sont `RN1`, `RN19`, `RN1-RN19` (rond-point de Médenine), `RN 1 ط�
 
 ## Contrôles restant à faire
 
-- Le PK 467.9 de la RN1 Gabès-Médenine tombe en 33.399158,10.426749 (Oum Ettamar d'après Nominatim) ; il doit tomber à Tejra, lieu absent d'OpenStreetMap.
+- Le PK 467.9 de la RN1 Gabès-Médenine tombe en 33.397416,10.427919 ; il doit tomber à Tejra, lieu absent d'OpenStreetMap.
 - Le PK 0.5 de la RN19 tombe en 33.339851,10.487488 (contrôlé visuellement en zone urbaine dense).
 
 ## Routes en attente

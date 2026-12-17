@@ -122,6 +122,9 @@ describe('GET /campaigns/:id', () => {
       campagne: {
         id: String(c._id),
         sens: 'aller',
+        pkDebut: 0,
+        pkFin: 5,
+        trace: { type: 'LineString', coordinates: [[10.5, 33.3], [expect.closeTo(10.6, 6), expect.closeTo(33.4, 6)]] },
         date: '2026-12-20T08:00:00.000Z',
         vehicule: 'Duster',
         pasPhotoKm: 0.05,

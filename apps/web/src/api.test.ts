@@ -49,6 +49,19 @@ describe('appelApi', () => {
     expect(surNonConnecte).toHaveBeenCalledTimes(1);
   });
 
+  it('envoie un formulaire tel quel, et peut garder l’écran sur un 401 (envoi en arrière-plan)', async () => {
+    const surNonConnecte = vi.fn();
+    definirSurNonConnecte(surNonConnecte);
+    const fetchSimule = vi.fn().mockResolvedValue(reponse(401, { code: 'non_connecte', message: 'Connexion requise' }));
+    vi.stubGlobal('fetch', fetchSimule);
+    const corps = new FormData();
+    await expect(appelApi('/campaigns/c1/photos', { methode: 'POST', corps, garderEcranSi401: true })).rejects.toMatchObject({ statut: 401 });
+    const [, options] = fetchSimule.mock.calls[0]!;
+    expect(options.body).toBe(corps);
+    expect(options.headers).toBeUndefined(); // le navigateur ajoute lui-même le type et la frontière
+    expect(surNonConnecte).not.toHaveBeenCalled();
+  });
+
   it('ne prévient pas le gestionnaire pour les autres erreurs', async () => {
     const surNonConnecte = vi.fn();
     definirSurNonConnecte(surNonConnecte);

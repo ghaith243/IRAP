@@ -49,7 +49,7 @@ export interface CampagneDetail {
 
 /** Avancement d'une campagne : photos reçues par le serveur sur photos attendues. */
 export interface Avancement {
-  /** Nombre de Photo de la campagne (0 tant que l'envoi des photos, US-109, n'existe pas). */
+  /** Nombre de photos de la campagne reçues par le serveur (US-109). */
   photosRecues: number;
   photosAttendues: number;
 }

@@ -9,7 +9,9 @@ import { ErreurApi, appelApi } from '../api';
 import { gpsPrecis, toutEstPret } from '../collecte/controle';
 import { Declencheur, type PositionGps } from '../collecte/declencheur';
 import { VerrouEcran } from '../collecte/ecran';
-import { useBatterie, useEspace, usePortrait } from '../collecte/hooks';
+import { AlerteSession, BoutonReessayer, TexteEnvoi } from '../collecte/EtatEnvoi';
+import { fileEnvoi } from '../collecte/envoi';
+import { useBatterie, useCompteurs, useEnvoi, useEspace, usePortrait } from '../collecte/hooks';
 import { creerCamera, creerGps, modeSimulation } from '../collecte/fabrique';
 import { vitesseSimulee } from '../collecte/simulation';
 import type { SourceCamera, SourceGps } from '../collecte/sources';
@@ -48,6 +50,8 @@ export function CollecteCampagne() {
   const [etaitEnCours, setEtaitEnCours] = useState(false);
   const [persistant, setPersistant] = useState<boolean | null>(null);
   const espace = useEspace(mesure.photos);
+  const { version, sessionExpiree } = useEnvoi();
+  const compteurs = useCompteurs(id, version);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const etatRef = useRef<Etat>('preparation');
@@ -100,6 +104,7 @@ export function CollecteCampagne() {
         const images = await source.capturer();
         const metadonnees = construireMetadonnees({ campagne: id, route: routeId }, pos);
         await stockagePhotos.ajouter(metadonnees, images);
+        fileEnvoi.nouvellePhoto();
         setMesure((m) => ({ ...m, photos: m.photos + 1 }));
       } catch {
         setMesure((m) => ({ ...m, manquees: m.manquees + 1 }));
@@ -339,7 +344,14 @@ export function CollecteCampagne() {
             <Link to={`/collecte/${id}/photos`}>
               Mes photos ({mesure.photos})
             </Link>
+            {compteurs && mesure.photos > 0 && (
+              <>
+                {' '}
+                : <TexteEnvoi compteurs={compteurs} /> <BoutonReessayer campagne={campagne.id} compteurs={compteurs} />
+              </>
+            )}
           </p>
+          <AlerteSession expiree={sessionExpiree} />
 
           {!window.isSecureContext && (
             <p className="alerte">La caméra et le GPS exigent HTTPS : ouvrez l'application par son adresse sécurisée.</p>
@@ -366,6 +378,8 @@ export function CollecteCampagne() {
               <strong>{mesure.photos}</strong> photo{mesure.photos > 1 ? 's' : ''}
               {mesure.manquees > 0 && <span className="hud-ko"> ({mesure.manquees} manquée{mesure.manquees > 1 ? 's' : ''})</span>}
             </span>
+            {compteurs && <TexteEnvoi compteurs={compteurs} />}
+            {sessionExpiree && <span className="hud-ko">session expirée : photos gardées sur le téléphone</span>}
             {simulation && <span className="hud-sim">SIMULATION</span>}
             <span>
               prochaine photo dans <strong>{nombre(mesure.prochaineM)}</strong> m
@@ -374,6 +388,7 @@ export function CollecteCampagne() {
           </div>
 
           <div className="collecte-boutons">
+            <BoutonReessayer campagne={campagne.id} compteurs={compteurs} grand />
             {etat === 'en_cours' && (
               <button type="button" className="grand" onClick={mettreEnPause}>
                 Pause
@@ -402,6 +417,12 @@ export function CollecteCampagne() {
           {confirmerArret && (
             <div className="collecte-voile" role="alertdialog" aria-label="Fin de la collecte">
               <p>La campagne est-elle terminée ?</p>
+              {compteurs && compteurs.aEnvoyer + compteurs.echec > 0 && (
+                <p>
+                  {compteurs.aEnvoyer + compteurs.echec} photo(s) restent à envoyer. Gardez l’application ouverte : l’envoi continue, et
+                  vos photos restent dans « Mes campagnes ».
+                </p>
+              )}
               {erreur && (
                 <p className="alerte" role="alert">
                   {erreur}

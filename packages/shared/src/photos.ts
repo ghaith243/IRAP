@@ -23,3 +23,17 @@ export interface MetadonneesPhoto {
   /** Instant de la prise de vue, ISO 8601. */
   prisLe: string;
 }
+
+/** Taille maximale d'une image et de sa miniature, en octets (une photo de 1280 px pèse environ 200 à 400 Ko). */
+export const TAILLE_MAX_IMAGE = 10 * 1024 * 1024;
+
+/**
+ * Accusé de réception de POST /campaigns/:id/photos (US-109) : 201 à la première réception,
+ * 200 si cette photo (même clientId) était déjà reçue. Le téléphone peut alors libérer son image.
+ */
+export interface AccusePhoto {
+  photoId: string;
+  clientId: string;
+  /** Segment de 100 m de la photo ; null tant que le rattachement (US-110) n'existe pas. */
+  segment: string | null;
+}

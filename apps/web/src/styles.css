@@ -864,3 +864,22 @@ a.bouton.principal {
   height: 0.6rem;
   accent-color: var(--bleu);
 }
+
+/* Envoi des photos (US-109) */
+.envoi-echec {
+  color: var(--ko);
+  font-weight: 700;
+}
+
+.collecte-hud .envoi-echec {
+  color: #ff8a80;
+}
+
+.vignettes button.envoi-envoyee {
+  border: 2px solid var(--ok);
+}
+
+.vignettes button.envoi-echec,
+.vignettes button.envoi-refusee {
+  border: 2px solid var(--ko);
+}

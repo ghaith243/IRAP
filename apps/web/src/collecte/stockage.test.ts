@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import { openDB } from 'idb';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { PositionGps } from './declencheur';
 import { StockagePhotos, construireMetadonnees, resumeEspace } from './stockage';
@@ -70,7 +71,7 @@ describe('StockagePhotos', () => {
     expect(relue?.statut).toBe('a_envoyer');
     expect(relue?.metadonnees).toEqual(m);
     expect(relue?.largeur).toBe(1280);
-    expect(await relue?.image.text()).toBe('grande');
+    expect(await relue?.image?.text()).toBe('grande');
     expect(await relue?.miniature.text()).toBe('petite');
   });
 
@@ -103,6 +104,63 @@ describe('StockagePhotos', () => {
     const m = construireMetadonnees(contexte, position);
     await s.ajouter(m, images());
     await expect(s.ajouter(m, images())).rejects.toThrow();
+  });
+});
+
+describe('envoi des photos (US-109)', () => {
+  const t = (secondes: number) => construireMetadonnees(contexte, { ...position, horodatage: position.horodatage + secondes * 1000 });
+
+  it('donne la plus ancienne photo à envoyer, puis les échecs les moins essayés, jamais les refus', async () => {
+    const s = nouveauStockage();
+    const [a, b, c] = [t(0), t(10), t(20)];
+    for (const m of [c, a, b]) await s.ajouter(m, images());
+    expect((await s.prochaine())?.clientId).toBe(a.clientId);
+    await s.marquerEchec(a.clientId, 'panne', false);
+    await s.marquerEchec(a.clientId, 'panne', false);
+    expect((await s.prochaine())?.clientId).toBe(b.clientId);
+    await s.marquerEchec(b.clientId, 'panne', false);
+    await s.marquerEchec(c.clientId, 'refus', true);
+    expect((await s.prochaine())?.clientId).toBe(b.clientId);
+    expect(await s.compteurs('c1')).toEqual({ aEnvoyer: 0, echec: 3, envoyees: 0 });
+
+    await s.remettreAEnvoyer('c1');
+    expect(await s.compteurs('c1')).toEqual({ aEnvoyer: 3, echec: 0, envoyees: 0 });
+    expect((await s.prochaine())?.clientId).toBe(a.clientId);
+  });
+
+  it('libère l’image après l’accusé, mais garde la miniature', async () => {
+    const s = nouveauStockage();
+    const a = t(0);
+    await s.ajouter(a, images());
+    await s.marquerEnvoyee(a.clientId);
+    const relue = await s.lire(a.clientId);
+    expect(relue).toMatchObject({ statut: 'envoyee', image: null });
+    expect(await relue?.miniature.text()).toBe('petite');
+    expect(await s.prochaine()).toBeNull();
+    expect(await s.compteurs('c1')).toEqual({ aEnvoyer: 0, echec: 0, envoyees: 1 });
+  });
+
+  it('liste les campagnes qui ont des photos sur le téléphone', async () => {
+    const s = nouveauStockage();
+    await s.ajouter(t(0), images());
+    await s.ajouter(t(1), images());
+    await s.ajouter(construireMetadonnees({ campagne: 'c2', route: 'r1' }, position), images());
+    expect(await s.campagnes()).toEqual(['c1', 'c2']);
+  });
+
+  it('reprend les photos prises avec la version précédente de l’application', async () => {
+    const nom = 'ancienne-base';
+    const ancienne = await openDB(nom, 1, {
+      upgrade(db) {
+        db.createObjectStore('photos', { keyPath: 'clientId' }).createIndex('campagne', 'campagne');
+      },
+    });
+    const m = t(0);
+    await ancienne.add('photos', { clientId: m.clientId, campagne: 'c1', statut: 'a_envoyer', metadonnees: m, ...images() });
+    ancienne.close();
+    const s = new StockagePhotos(nom);
+    ouverts.push(s);
+    expect(await s.prochaine()).toMatchObject({ clientId: m.clientId, tentatives: 0, erreur: null });
   });
 });
 

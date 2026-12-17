@@ -1,6 +1,6 @@
 /**
  * Campagnes (US-105, US-106) : GET /campaigns, GET /campaigns/:id, POST /campaigns, PATCH /campaigns/:id,
- * PATCH /campaigns/:id/statut, DELETE /campaigns/:id.
+ * PATCH /campaigns/:id/statut, DELETE /campaigns/:id, et POST /campaigns/:id/photos (US-109, voir photos.ts).
  */
 import {
   STATUTS_CAMPAGNE,
@@ -24,6 +24,7 @@ import { exigerRole } from '../auth/middleware';
 import { repondreErreur } from '../erreurs';
 import { trancher } from '../geo/pk';
 import { Campaign, Photo, Route, User } from '../models';
+import { exigerSaCampagne, lireFormulaire, recevoirPhoto } from './photos';
 import { lirePrecisionMaxM } from './reglages';
 import { validerCampagne, type Champs, type DonneesCampagne } from './validation';
 
@@ -75,7 +76,7 @@ const enCampagne = (doc: unknown) => doc as CampagneLue;
 const tronconsComplets = (r: RouteLue) => verifierTroncons(r.pkDebut, r.pkFin, r.troncons ?? []).length === 0;
 const attendues = (c: CampagneLue) => (c.route ? photosAttendues(etendueCampagne(c, c.route), c.pasPhotoKm) : 0);
 
-/** Nombre de photos reçues par campagne (0 tant que l'envoi des photos, US-109, n'existe pas). */
+/** Nombre de photos reçues par campagne. */
 async function compterPhotos(ids: mongoose.Types.ObjectId[]): Promise<Map<string, number>> {
   if (ids.length === 0) return new Map();
   const lignes = await Photo.aggregate<{ _id: mongoose.Types.ObjectId; n: number }>([
@@ -159,7 +160,7 @@ async function fixerEtendue(
 const FILTRES_LISTE = ['statut', 'route', 'collecteur', 'vue'] as const;
 
 /** À monter derrière exigerConnexion et exigerRole('collecteur', 'administrateur') ; chaque écriture exige son propre rôle. */
-export function routesCampagnes(): Router {
+export function routesCampagnes(photosDir: string): Router {
   const routeur = Router();
   const admin = exigerRole('administrateur');
 
@@ -339,6 +340,8 @@ export function routesCampagnes(): Router {
       next(erreur);
     }
   });
+
+  routeur.post('/:id/photos', exigerRole('collecteur'), exigerSaCampagne, lireFormulaire, recevoirPhoto(photosDir));
 
   routeur.delete('/:id', admin, async (req, res, next) => {
     try {

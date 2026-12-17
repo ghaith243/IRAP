@@ -14,6 +14,8 @@ type Etat = 'ok' | 'indisponible';
 export interface Dependances {
   /** Vérifie que le service IA répond (remplaçable dans les tests). */
   verifierIA: () => Promise<Etat>;
+  /** Dossier des photos reçues (PHOTOS_DIR par défaut ; un dossier temporaire dans les tests). */
+  photosDir?: string;
 }
 
 async function verifierIA(): Promise<Etat> {
@@ -71,7 +73,7 @@ export function createApp(auth: ConfigAuth, deps: Dependances = { verifierIA }) 
 
   // Campagnes (US-106) : le collecteur voit les siennes, l'administrateur les voit toutes ; seul le collecteur
   // change leur statut (rôle exigé route par route dans campagnes/routes.ts).
-  api.use('/campaigns', exigerBase, exigerConnexion(auth), exigerRole('collecteur', 'administrateur'), routesCampagnes());
+  api.use('/campaigns', exigerBase, exigerConnexion(auth), exigerRole('collecteur', 'administrateur'), routesCampagnes(deps.photosDir ?? config.photosDir));
 
   app.use('/api/v1', api);
 

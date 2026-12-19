@@ -7,7 +7,8 @@
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { config } from '../config';
-import { Campaign, Parametre, Route, Segment, User } from '../models';
+import { assurerSegments, lireItineraire } from '../campagnes/segments';
+import { Campaign, Parametre, Route, User } from '../models';
 import { construireDemo } from './demo';
 
 async function main() {
@@ -53,15 +54,17 @@ async function main() {
     (await Campaign.findOne({ route: route._id, vehicule: demo.campagne.vehicule })) ??
     (await Campaign.create({ ...demo.campagne, route: route._id, collecteur: collecteur._id }));
 
-  await Segment.deleteMany({ campagne: campagne._id });
-  await Segment.insertMany(demo.segments.map((s) => ({ ...s, campagne: campagne._id })));
+  // Les segments existants sont gardés : des photos y sont peut-être déjà rattachées.
+  const itineraire = await lireItineraire(campagne._id);
+  if (!itineraire) throw new Error('Campagne de démo introuvable');
+  const segments = await assurerSegments(itineraire);
 
   console.log('Base remplie :');
   console.log(`  ${demo.utilisateurs.length} comptes (mot de passe : celui de SEED_ADMIN_PASSWORD)`);
   for (const u of demo.utilisateurs) console.log(`    - ${u.email} (${u.roles.join(', ')})`);
   console.log(`  route « ${route.nom} », PK ${route.pkDebut} à ${route.pkFin}, ${route.troncons.length} tronçons`);
   console.log(`  ${parametresCrees} paramètres créés (${demo.parametres.length - parametresCrees} déjà présents, conservés)`);
-  console.log(`  1 campagne de démo et ${demo.segments.length} segments de 100 m`);
+  console.log(`  1 campagne de démo et ${segments} segments de 100 m`);
   console.log('Attention : le tracé de la route de démo est approximatif.');
 }
 

@@ -4,6 +4,8 @@
  *
  * L'envoi est idempotent : le téléphone garde la photo tant qu'il n'a pas l'accusé, et peut donc la renvoyer.
  * Un clientId déjà reçu redonne l'accusé d'origine (200), sans rien enregistrer.
+ *
+ * À la réception, la photo est rattachée à son segment de 100 m, ou marquée « hors itinéraire » (US-110).
  */
 import { TAILLE_MAX_IMAGE, type AccusePhoto } from '@irap/shared';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
@@ -15,6 +17,8 @@ import path from 'node:path';
 import { repondreErreur } from '../erreurs';
 import { Campaign, Photo } from '../models';
 import { estJpeg, lireMetadonnees } from './metadonnees';
+import { lireDistanceHorsItineraireM } from './reglages';
+import { assurerSegments, lireItineraire, majVitesses, placer } from './segments';
 
 const formulaire = multer({
   storage: multer.memoryStorage(),
@@ -99,6 +103,11 @@ export function recevoirPhoto(photosDir: string): RequestHandler {
         return repondreErreur(res, 409, 'campagne_fermee', `Une campagne « ${lue.statut} » ne reçoit pas de photos`, { statut: lue.statut });
       }
 
+      const itineraire = await lireItineraire(campagne);
+      if (!itineraire) return repondreErreur(res, 404, 'introuvable', 'La route de cette campagne est introuvable');
+      await assurerSegments(itineraire);
+      const place = await placer(itineraire, [lon, lat], await lireDistanceHorsItineraireM());
+
       // Chemins relatifs à PHOTOS_DIR, toujours avec « / » : la base reste lisible d'un système à l'autre.
       const fichier = `${campagne}/${clientId}.jpg`;
       const cheminMiniature = `${campagne}/${clientId}_min.jpg`;
@@ -114,7 +123,12 @@ export function recevoirPhoto(photosDir: string): RequestHandler {
           miniature: cheminMiniature,
           position: { type: 'Point', coordinates: [lon, lat] },
           ...mesures,
+          ...place,
         });
+        // La photo est enregistrée : une vitesse non recalculée ne doit pas la faire renvoyer par le téléphone.
+        await majVitesses(itineraire.campagne, { prisLe: creee.prisLe, segment: place.segment }).catch((e: unknown) =>
+          console.error(`[photos] vitesse non recalculée pour ${clientId} :`, e),
+        );
         res.status(201).json(accuse(creee));
       } catch (erreur) {
         // Deux envois simultanés de la même photo : l'index unique n'en garde qu'un, l'autre reçoit le même accusé.

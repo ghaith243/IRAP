@@ -23,9 +23,10 @@ import mongoose from 'mongoose';
 import { exigerRole } from '../auth/middleware';
 import { repondreErreur } from '../erreurs';
 import { trancher } from '../geo/pk';
-import { Campaign, Photo, Route, User } from '../models';
+import { Campaign, Photo, Route, Segment, User } from '../models';
 import { exigerSaCampagne, lireFormulaire, recevoirPhoto } from './photos';
 import { lirePrecisionMaxM } from './reglages';
+import { lireCouverture, redecouper } from './segments';
 import { validerCampagne, type Champs, type DonneesCampagne } from './validation';
 
 /**
@@ -246,6 +247,7 @@ export function routesCampagnes(photosDir: string): Router {
           tronconsComplets: tronconsComplets(c.route),
         },
         avancement: { photosRecues: photos.get(String(c._id)) ?? 0, photosAttendues: attendues(c) },
+        couverture: await lireCouverture(c._id),
         transitionsPossibles: transitionsPossibles(c.statut, {
           roles: req.utilisateur!.roles,
           estSonCollecteur: c.collecteur !== null && String(c.collecteur._id) === req.utilisateur!.id,
@@ -268,6 +270,14 @@ export function routesCampagnes(photosDir: string): Router {
       if (refusPk) return requeteInvalide(res, refusPk);
 
       const creee = await Campaign.create({ ...verdict.donnees, statut: 'preparee' });
+      try {
+        await redecouper(creee._id);
+      } catch (erreur) {
+        // Pas de campagne sans segments : on annule tout, l'administrateur recommencera.
+        await Segment.deleteMany({ campagne: creee._id });
+        await Campaign.deleteOne({ _id: creee._id });
+        throw erreur;
+      }
       res.status(201).json(await reponseGestion(creee._id, true));
     } catch (erreur) {
       next(erreur);
@@ -302,6 +312,8 @@ export function routesCampagnes(photosDir: string): Router {
           champsRefuses: autres,
         });
       }
+      // fixerEtendue remplit pkDebut dès que la route ou un PK change.
+      if (verdict.donnees.route !== undefined || verdict.donnees.pkDebut !== undefined) await redecouper(modifiee._id);
       res.json(await reponseGestion(modifiee._id, verdict.donnees.route !== undefined));
     } catch (erreur) {
       next(erreur);
@@ -362,6 +374,7 @@ export function routesCampagnes(photosDir: string): Router {
       if (supprimee.deletedCount === 0) {
         return repondreErreur(res, 409, 'campagne_non_supprimable', 'La collecte a démarré : la campagne ne peut plus être supprimée');
       }
+      await Segment.deleteMany({ campagne: campagne._id });
       res.status(204).end();
     } catch (erreur) {
       next(erreur);

@@ -34,6 +34,7 @@ const photoSchema = new Schema(
 );
 
 photoSchema.index({ campagne: 1, segment: 1 });
+photoSchema.index({ campagne: 1, prisLe: 1 });
 photoSchema.index({ position: '2dsphere' });
 
 export type PhotoDoc = InferSchemaType<typeof photoSchema>;

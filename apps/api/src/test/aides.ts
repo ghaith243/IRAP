@@ -26,7 +26,7 @@ export const metadonneesPhoto = (campagne: string, extra: Record<string, unknown
   campagne,
   route: 'r',
   lat: 33.35,
-  lon: 10.5,
+  lon: 10.55,
   precisionM: 5,
   capDeg: null,
   vitesseKmh: 62.5,

@@ -34,6 +34,6 @@ export const TAILLE_MAX_IMAGE = 10 * 1024 * 1024;
 export interface AccusePhoto {
   photoId: string;
   clientId: string;
-  /** Segment de 100 m de la photo ; null tant que le rattachement (US-110) n'existe pas. */
+  /** Segment de 100 m de la photo ; null si elle est hors itinéraire. */
   segment: string | null;
 }

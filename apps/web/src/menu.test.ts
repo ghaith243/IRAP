@@ -9,7 +9,7 @@ describe('elementsVisibles', () => {
   });
 
   it('l’administrateur voit les comptes, les routes et les campagnes, mais pas la collecte', () => {
-    expect(chemins(['administrateur'])).toEqual(['/', '/admin/comptes', '/admin/routes', '/admin/campagnes', '/test-pwa']);
+    expect(chemins(['administrateur'])).toEqual(['/', '/annotation', '/admin/comptes', '/admin/routes', '/admin/campagnes', '/test-pwa']);
   });
 
   it('le collecteur voit la collecte, mais ni les comptes ni les routes', () => {
@@ -22,12 +22,12 @@ describe('elementsVisibles', () => {
   });
 
   it('la validation est réservée au valideur (US-206)', () => {
-    expect(chemins(['valideur'])).toEqual(['/', '/photos', '/validation', '/test-pwa']);
+    expect(chemins(['valideur'])).toEqual(['/', '/photos', '/validation', '/annotation', '/test-pwa']);
     expect(rolesRequis('/validation')).toEqual(['valideur']);
   });
 
   it('les rôles se cumulent : un seul rôle en commun suffit', () => {
-    expect(chemins(['collecteur', 'administrateur'])).toEqual(['/', '/collecte', '/admin/comptes', '/admin/routes', '/admin/campagnes', '/test-pwa']);
+    expect(chemins(['collecteur', 'administrateur'])).toEqual(['/', '/collecte', '/annotation', '/admin/comptes', '/admin/routes', '/admin/campagnes', '/test-pwa']);
   });
 
   it('n’affiche pas les écrans hors menu', () => {

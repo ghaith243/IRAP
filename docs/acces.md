@@ -48,6 +48,9 @@ Cacher un lien du menu ne protège rien : l'API refuse (403) et la page aussi.
 | `GET /campaigns/:id/photos`, `GET /photos/:id/file` | valideur ou consultant |
 | `GET /segments/:id` | valideur ou consultant |
 | `GET /campaigns/:id/segments`, `PUT /segments/:id/attributes` | valideur |
+| `GET /annotation/next`, `GET` et `PUT /annotation/images/:id`, `GET /annotation/images/:id/file` | valideur |
+| `GET /annotation/avancement` | valideur ou administrateur |
+| `GET /annotation/export.csv` | administrateur |
 | `POST /campaigns`, `PATCH /campaigns/:id`, `DELETE /campaigns/:id` | administrateur |
 | `POST /campaigns/:id/photos` | collecteur (ses campagnes `en_cours` ou `terminee`) |
 | `PATCH /campaigns/:id/statut` | collecteur (ses campagnes) ou administrateur, selon la transition (voir ci-dessous) |
@@ -61,6 +64,7 @@ Cacher un lien du menu ne protège rien : l'API refuse (403) et la page aussi.
 | `/collecte`, `/collecte/:id`, `/collecte/:id/photos` (« Mes photos ») | collecteur seulement |
 | `/photos`, `/photos/:id` (carte et visionneuse) | valideur ou consultant |
 | `/validation`, `/validation/:id` (photo et 8 attributs d'un segment) | valideur |
+| `/annotation` (images d'entraînement) | valideur (annote) ou administrateur (avancement et export) |
 | `/admin/campagnes`, `/admin/campagnes/nouvelle`, `/admin/campagnes/:id` | administrateur |
 | `/test-pwa` | public (page de test de la caméra et du GPS sur téléphone, TS-03) |
 

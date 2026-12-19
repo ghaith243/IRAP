@@ -17,7 +17,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { Campaign, Photo, Route, Segment } from './models';
+import { Campaign, ImageEntrainement, Photo, Route, Segment } from './models';
 import { DELAI_DEMARRAGE_MS, arreterBaseDeTest, demarrerBaseDeTest, viderBase } from './test/base-memoire';
 import { JPEG, MOT_DE_PASSE, PHOTOS_DIR_TEST, TOUS_LES_ROLES, connecterAvec, creerCompte, metadonneesPhoto, nouvelleApp, ouvrirSession } from './test/aides';
 import { listerRoutes } from './test/liste-routes';
@@ -40,6 +40,8 @@ interface Contexte {
   idPhoto: string;
   /** Un segment de cette campagne, et sa version. */
   idSegment: string;
+  /** Une image d'entraînement à annoter, avec son fichier. */
+  idImage: string;
   versionSegment: string;
   /** Un compte collecteur actif, pour créer une campagne. */
   idCollecteur: string;
@@ -140,6 +142,19 @@ const ACCES: LigneAcces[] = [
       attributs: Object.fromEntries(CODES_ATTRIBUTS.map((nom) => [nom, ATTRIBUTS[nom].valeurs[0]])),
     }),
   },
+  // Annotation des images d'entraînement (IA-201).
+  { methode: 'GET', chemin: '/annotation/avancement', acces: ['valideur', 'administrateur'] },
+  { methode: 'GET', chemin: '/annotation/export.csv', acces: ADMIN },
+  { methode: 'GET', chemin: '/annotation/next', acces: ['valideur'] },
+  { methode: 'GET', chemin: '/annotation/images/:id', acces: ['valideur'], appel: (c) => `/annotation/images/${c.idImage}` },
+  { methode: 'GET', chemin: '/annotation/images/:id/file', acces: ['valideur'], appel: (c) => `/annotation/images/${c.idImage}/file` },
+  {
+    methode: 'PUT',
+    chemin: '/annotation/images/:id',
+    acces: ['valideur'],
+    appel: (c) => `/annotation/images/${c.idImage}`,
+    corps: () => ({ decision: 'ecarter' }),
+  },
   { methode: 'DELETE', chemin: '/campaigns/:id', acces: ADMIN, appel: (c) => `/campaigns/${c.idCampagne}`, succes: 204 },
   { methode: 'GET', chemin: '/users', acces: ADMIN },
   {
@@ -211,11 +226,15 @@ describe.each(ACCES)('$methode $chemin', (ligne) => {
       prisLe: new Date('2026-11-23'),
     });
     const segment = await Segment.create({ campagne: enCours._id, numero: 0, pkDebut: 0, pkFin: 0.1, geometrie: TRACE });
+    const image = await ImageEntrainement.create({ fichier: 'acces_00001.jpg' });
+    mkdirSync(path.join(PHOTOS_DIR_TEST, 'entrainement'), { recursive: true });
+    writeFileSync(path.join(PHOTOS_DIR_TEST, 'entrainement', 'acces_00001.jpg'), JPEG);
     mkdirSync(path.join(PHOTOS_DIR_TEST, 'acces'), { recursive: true });
     writeFileSync(path.join(PHOTOS_DIR_TEST, 'acces', 'photo.jpg'), JPEG);
     return {
       idPhoto: String(photo._id),
       idSegment: String(segment._id),
+      idImage: String(image._id),
       versionSegment: segment.updatedAt.toISOString(),
       idCampagneEnCours: String(enCours._id),
       idCompte: String(cible._id),
@@ -306,6 +325,7 @@ describe('les rôles se cumulent, mais l’administrateur n’a pas les droits d
       idCampagneEnCours: String(new mongoose.Types.ObjectId()),
       idPhoto: String(new mongoose.Types.ObjectId()),
       idSegment: String(new mongoose.Types.ObjectId()),
+      idImage: String(new mongoose.Types.ObjectId()),
       versionSegment: new Date().toISOString(),
       idCollecteur: String(new mongoose.Types.ObjectId()),
     };

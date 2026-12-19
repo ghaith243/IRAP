@@ -46,16 +46,6 @@ const photoSchema = new Schema(
     analyseLe: { type: Date, default: null },
     essaisIA: { type: Number, default: 0 },
     erreurIA: { type: String, default: null },
-    // Annotation manuelle pour le jeu d'entraînement (F2.10).
-    annotation: {
-      type: [
-        new Schema(
-          { nom: { type: String, enum: [...CODES_ATTRIBUTS], required: true }, valeur: { type: String, required: true } },
-          { _id: false },
-        ),
-      ],
-      default: undefined,
-    },
   },
   { timestamps: true },
 );

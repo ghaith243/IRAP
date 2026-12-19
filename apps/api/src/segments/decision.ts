@@ -3,20 +3,17 @@ import { ATTRIBUTS, CODES_ATTRIBUTS, estValeurAutorisee, type CodeAttribut, type
 
 export type Champs = Record<string, string>;
 
-/** Valider demande les 8 attributs, chacun avec une valeur de sa liste : un segment validé est toujours complet. */
-export function lireDecision(corps: unknown): { decision: CorpsDecision } | { champs: Champs } {
-  const c = (corps && typeof corps === 'object' ? corps : {}) as Record<string, unknown>;
-  const champs: Champs = {};
-  if (typeof c.version !== 'string' || Number.isNaN(Date.parse(c.version))) champs.version = 'La version lue du segment est attendue';
-  if (c.dureeS !== undefined && !(typeof c.dureeS === 'number' && Number.isFinite(c.dureeS) && c.dureeS >= 0)) {
-    champs.dureeS = 'La durée est un nombre de secondes positif';
-  }
-  const commun = { version: c.version as string, ...(c.dureeS === undefined ? {} : { dureeS: c.dureeS as number }) };
+/** Durée facultative, en secondes. Ajoute l'erreur à `champs` si elle n'est pas valable. */
+export function lireDuree(duree: unknown, champs: Champs): { dureeS?: number } {
+  if (duree === undefined) return {};
+  if (typeof duree === 'number' && Number.isFinite(duree) && duree >= 0) return { dureeS: duree };
+  champs.dureeS = 'La durée est un nombre de secondes positif';
+  return {};
+}
 
-  if (c.decision === 'rejeter') return Object.keys(champs).length > 0 ? { champs } : { decision: { ...commun, decision: 'rejeter' } };
-  if (c.decision !== 'valider') return { champs: { ...champs, decision: 'Une décision parmi : valider, rejeter' } };
-
-  const recus = (c.attributs && typeof c.attributs === 'object' ? c.attributs : {}) as Record<string, unknown>;
+/** Les 8 attributs, chacun avec une valeur de sa liste. Ajoute à `champs` ceux qui manquent, sont inconnus ou hors liste. */
+export function lireAttributs(attributs: unknown, champs: Champs): Record<CodeAttribut, string> {
+  const recus = (attributs && typeof attributs === 'object' ? attributs : {}) as Record<string, unknown>;
   for (const nom of Object.keys(recus)) if (!(CODES_ATTRIBUTS as string[]).includes(nom)) champs[nom] = 'Attribut inconnu';
   for (const nom of CODES_ATTRIBUTS) {
     const valeur = recus[nom];
@@ -24,6 +21,18 @@ export function lireDecision(corps: unknown): { decision: CorpsDecision } | { ch
       champs[nom] = `${ATTRIBUTS[nom].libelle} : une valeur parmi ${ATTRIBUTS[nom].valeurs.join(', ')}`;
     }
   }
-  if (Object.keys(champs).length > 0) return { champs };
-  return { decision: { ...commun, decision: 'valider', attributs: recus as Record<CodeAttribut, string> } };
+  return recus as Record<CodeAttribut, string>;
+}
+
+/** Valider demande les 8 attributs : un segment validé est toujours complet. */
+export function lireDecision(corps: unknown): { decision: CorpsDecision } | { champs: Champs } {
+  const c = (corps && typeof corps === 'object' ? corps : {}) as Record<string, unknown>;
+  const champs: Champs = {};
+  if (typeof c.version !== 'string' || Number.isNaN(Date.parse(c.version))) champs.version = 'La version lue du segment est attendue';
+  const commun = { version: c.version as string, ...lireDuree(c.dureeS, champs) };
+
+  if (c.decision === 'rejeter') return Object.keys(champs).length > 0 ? { champs } : { decision: { ...commun, decision: 'rejeter' } };
+  if (c.decision !== 'valider') return { champs: { ...champs, decision: 'Une décision parmi : valider, rejeter' } };
+  const attributs = lireAttributs(c.attributs, champs);
+  return Object.keys(champs).length > 0 ? { champs } : { decision: { ...commun, decision: 'valider', attributs } };
 }

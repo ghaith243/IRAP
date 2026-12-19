@@ -11,7 +11,8 @@
     "seed": "tsx src/scripts/seed.ts",
     "import-trace": "tsx src/scripts/import-trace.ts",
     "export-trace": "tsx src/scripts/export-trace.ts",
-    "verifier-trace": "tsx src/scripts/verifier-trace.ts"
+    "verifier-trace": "tsx src/scripts/verifier-trace.ts",
+    "rattacher": "tsx src/scripts/rattacher.ts"
   },
   "dependencies": {
     "@irap/shared": "*",

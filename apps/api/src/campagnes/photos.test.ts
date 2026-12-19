@@ -4,8 +4,10 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { Campaign, Photo, Route } from '../models';
+import { Campaign, Parametre, Photo, Route, Segment } from '../models';
 import { JPEG, PHOTOS_DIR_TEST, connecterAvec, creerCompte, metadonneesPhoto, nouvelleApp } from '../test/aides';
+import { CLE_HORS_ITINERAIRE } from './reglages';
+import { lireItineraire, rattacherCampagne } from './segments';
 import { DELAI_DEMARRAGE_MS, arreterBaseDeTest, demarrerBaseDeTest, viderBase } from '../test/base-memoire';
 
 beforeAll(demarrerBaseDeTest, DELAI_DEMARRAGE_MS);
@@ -13,7 +15,8 @@ afterAll(arreterBaseDeTest);
 beforeEach(viderBase);
 
 async function contexte(statut: StatutCampagne = 'en_cours') {
-  await Photo.init(); // l'index unique sur clientId doit exister avant les envois simultanés
+  // Les index uniques (clientId ; campagne et numéro) doivent exister avant les envois simultanés.
+  await Promise.all([Photo.init(), Segment.init()]);
   const app = nouvelleApp();
   const { compte, cookie } = await connecterAvec(app, ['collecteur']);
   const route = await Route.create({ nom: 'RN-photos', classe: 'RN', pkDebut: 0, pkFin: 12.4, trace: { type: 'LineString', coordinates: [[10.5, 33.3], [10.6, 33.4]] } });
@@ -37,11 +40,11 @@ describe('POST /campaigns/:id/photos', () => {
     const res = await envoyer(m);
     expect(res.status).toBe(201);
     const photo = await Photo.findOne({ clientId: m.clientId }).lean();
-    expect(res.body).toEqual({ photoId: String(photo!._id), clientId: m.clientId, segment: null });
+    expect(res.body).toEqual({ photoId: String(photo!._id), clientId: m.clientId, segment: String(photo!.segment) });
     expect(photo).toMatchObject({
       fichier: `${id}/${m.clientId}.jpg`,
       miniature: `${id}/${m.clientId}_min.jpg`,
-      position: { type: 'Point', coordinates: [10.5, 33.35] },
+      position: { type: 'Point', coordinates: [10.55, 33.35] },
       precisionM: 5,
       capDeg: null,
       vitesseKmh: 62.5,
@@ -110,5 +113,71 @@ describe('POST /campaigns/:id/photos', () => {
     expect(sansImage.status).toBe(400);
     expect((await envoyer(metadonneesPhoto(id), id, Buffer.concat([JPEG, Buffer.alloc(10 * 1024 * 1024)]))).status).toBe(413);
     expect(await Photo.countDocuments()).toBe(0);
+  });
+});
+
+describe('rattachement aux segments (US-110)', () => {
+  // Le tracé de test va de (10.5, 33.3) à (10.6, 33.4) : t = 0 au PK 0, t = 1 au PK 12,4.
+  const sur = (t: number) => ({ lon: 10.5 + 0.1 * t, lat: 33.3 + 0.1 * t });
+  const a = (secondes: number) => ({ prisLe: new Date(Date.UTC(2026, 11, 20, 8, 0, secondes)).toISOString() });
+  const segmentDe = async (clientId: string) => {
+    const p = await Photo.findOne({ clientId }).lean();
+    return Segment.findById(p!.segment).lean();
+  };
+
+  it('crée les segments d’une ancienne campagne à sa première photo, une seule fois, et y range la photo', async () => {
+    const { id, envoyer } = await contexte();
+    const photos = [0, 0.5, 1].map((t) => metadonneesPhoto(id, sur(t)));
+    const reponses = await Promise.all(photos.map((m) => envoyer(m)));
+    expect(reponses.map((r) => r.status)).toEqual([201, 201, 201]);
+    expect(await Segment.countDocuments({ campagne: id })).toBe(124);
+    expect((await segmentDe(photos[0]!.clientId))!.numero).toBe(0);
+    expect([61, 62]).toContain((await segmentDe(photos[1]!.clientId))!.numero);
+    expect((await segmentDe(photos[2]!.clientId))!.numero).toBe(123);
+  });
+
+  it('marque « hors itinéraire » une photo trop loin du tracé, selon le paramètre', async () => {
+    const { app, cookie, id, envoyer } = await contexte();
+    const loin = { lon: 10.551, lat: 33.35 }; // environ 70 m à l'est du tracé
+    const m = metadonneesPhoto(id, loin);
+    const res = await envoyer(m);
+    expect(res.status).toBe(201);
+    expect(res.body.segment).toBeNull();
+    expect(await Photo.findOne({ clientId: m.clientId }).lean()).toMatchObject({ horsItineraire: true, segment: null, pk: null });
+    const detail = await request(app).get(`/api/v1/campaigns/${id}`).set('Cookie', cookie);
+    expect(detail.body.couverture).toEqual({ segments: 124, avecPhoto: 0, horsItineraire: 1 });
+
+    await Parametre.updateOne({ cle: CLE_HORS_ITINERAIRE }, { valeur: 200 }, { upsert: true });
+    expect((await envoyer(metadonneesPhoto(id, loin))).body.segment).not.toBeNull();
+  });
+
+  it('calcule la vitesse moyenne du segment, même si les photos arrivent dans le désordre', async () => {
+    const { id, envoyer } = await contexte();
+    const [p1, p2, p3] = [
+      metadonneesPhoto(id, { ...sur(0.1), ...a(0), vitesseKmh: 40 }),
+      metadonneesPhoto(id, { ...sur(0.2), ...a(10), vitesseKmh: 60 }),
+      metadonneesPhoto(id, { ...sur(0.3), ...a(20), vitesseKmh: 80 }),
+    ];
+    for (const m of [p3, p1]) await envoyer(m);
+    expect((await segmentDe(p3!.clientId))!.vitesseMoyenneKmh).toBe(60); // (40 + 80) / 2 : p2 manque encore
+    await envoyer(p2!);
+    expect((await segmentDe(p1!.clientId))!.vitesseMoyenneKmh).toBe(40);
+    expect((await segmentDe(p2!.clientId))!.vitesseMoyenneKmh).toBe(50);
+    expect((await segmentDe(p3!.clientId))!.vitesseMoyenneKmh).toBe(70);
+  });
+
+  it('rattacherCampagne range les photos reçues avant US-110, sans toucher aux attributs validés', async () => {
+    const { id, envoyer } = await contexte();
+    const m = metadonneesPhoto(id, { ...sur(0.5), vitesseKmh: 55 });
+    await envoyer(m);
+    const attendu = await segmentDe(m.clientId);
+    await Segment.updateOne({ _id: attendu!._id }, { $set: { 'attributs.0.valeurFinale': 'aucun', statut: 'valide' } });
+    await Photo.updateOne({ clientId: m.clientId }, { segment: null, pk: null });
+
+    const r = await rattacherCampagne((await lireItineraire(id))!, 30);
+    expect(r).toEqual({ segments: 124, photos: 1, avecPhoto: 1, horsItineraire: 0 });
+    const apres = await segmentDe(m.clientId);
+    expect(apres).toMatchObject({ _id: attendu!._id, statut: 'valide', vitesseMoyenneKmh: 55 });
+    expect(apres!.attributs[0]!.valeurFinale).toBe('aucun');
   });
 });

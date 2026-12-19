@@ -191,6 +191,7 @@ L'application du collecteur est à `/collecte` (rôle `collecteur` seulement : u
 - Elles sont d'abord rangées **sur le téléphone**, dans IndexedDB (base `irap-collecte`), avec leurs métadonnées (`MetadonneesPhoto`, dans `packages/shared`).
 - Elles sont ensuite envoyées une par une (`POST /campaigns/:id/photos`, US-109). L'image n'est effacée du téléphone qu'après l'accusé de réception ; la miniature reste. En cas de panne, l'envoi réessaie seul après 5 s, 15 s, 45 s, puis toutes les 60 s, et le bouton « Réessayer » repart tout de suite.
 - Le serveur range les fichiers dans `PHOTOS_DIR/<campagne>/<clientId>.jpg` et `<clientId>_min.jpg`. Une photo renvoyée n'est jamais enregistrée deux fois.
+- À la réception, chaque photo est rattachée à son segment de 100 m (US-110), ou marquée « hors itinéraire » à plus de 30 m du tracé (paramètre `collecte.distance_hors_itineraire_m`). Les segments naissent avec la campagne. `npm run rattacher` refait tout le rattachement : à lancer une fois pour les photos reçues avant US-110, puis après un nouveau tracé ou un autre seuil.
 - Une campagne terminée reste visible dans « Mes campagnes » du téléphone qui a pris ses photos.
 - L'application demande `navigator.storage.persist()` au démarrage d'une collecte et affiche la place utilisée et restante.
 

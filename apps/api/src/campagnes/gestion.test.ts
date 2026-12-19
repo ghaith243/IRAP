@@ -3,7 +3,7 @@ import { STATUTS_CAMPAGNE, type Role, type StatutCampagne } from '@irap/shared';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { Campaign, Photo, Route } from '../models';
+import { Campaign, Photo, Route, Segment } from '../models';
 import { DELAI_DEMARRAGE_MS, arreterBaseDeTest, demarrerBaseDeTest, viderBase } from '../test/base-memoire';
 import { connecterAvec, creerCompte, nouvelleApp } from '../test/aides';
 
@@ -181,12 +181,27 @@ describe('POST /campaigns', () => {
     expect(await Campaign.countDocuments()).toBe(0);
   });
 
-  it('ne crée aucun segment (c’est US-110)', async () => {
+  it('crée les segments de 100 m de la campagne, avec leurs 8 attributs vides (US-110)', async () => {
     const { app, cookie } = await session(['administrateur']);
     const r = await route();
     const col = await creerCompte(['collecteur']);
-    await request(app).post('/api/v1/campaigns').set('Cookie', cookie).send(corps(r, col));
-    expect(await mongoose.connection.collection('segments').countDocuments()).toBe(0);
+    const post = (extra: Record<string, unknown>) => request(app).post('/api/v1/campaigns').set('Cookie', cookie).send(corps(r, col, extra));
+    const aller = (await post({})).body.id as string;
+    const segments = await Segment.find({ campagne: aller }).sort({ numero: 1 }).lean();
+    expect(segments).toHaveLength(124);
+    expect(segments[0]).toMatchObject({ numero: 0, pkDebut: 0, pkFin: 0.1, statut: 'a_valider', vitesseMoyenneKmh: null });
+    expect(segments[0]!.attributs).toHaveLength(8);
+    expect(segments[0]!.attributs.every((a) => a.valeurFinale === null && a.valeurIA === null)).toBe(true);
+    expect(segments.at(-1)).toMatchObject({ numero: 123, pkFin: 12.4 });
+
+    // L'autre sens, ou une réévaluation, a ses propres segments ; une campagne partielle n'a que les siens.
+    const retour = (await post({ sens: 'retour' })).body.id as string;
+    expect(await Segment.countDocuments({ campagne: retour })).toBe(124);
+    const partielle = (await post({ pkDebut: 5, pkFin: 8 })).body.id as string;
+    expect(await Segment.countDocuments({ campagne: partielle })).toBe(30);
+    expect(await Segment.countDocuments()).toBe(278);
+    const detail = await request(app).get(`/api/v1/campaigns/${partielle}`).set('Cookie', cookie);
+    expect(detail.body.couverture).toEqual({ segments: 30, avecPhoto: 0, horsItineraire: 0 });
   });
 });
 
@@ -331,6 +346,20 @@ describe('PATCH /campaigns/:id', () => {
     expect((await patch(app, cookie, c._id, { route: String(r2._id) })).body).toMatchObject({ pkDebut: 0, pkFin: 5 });
   });
 
+  it('redécoupe les segments quand les PK changent, pas quand un autre champ change (US-110)', async () => {
+    const { app, cookie } = await session(['administrateur']);
+    const r = await route();
+    const col = await creerCompte(['collecteur']);
+    const id = (await request(app).post('/api/v1/campaigns').set('Cookie', cookie).send(corps(r, col))).body.id as string;
+    const premier = async () => (await Segment.findOne({ campagne: id, numero: 0 }).lean())!;
+    const avant = await premier();
+    await patch(app, cookie, id, { vehicule: 'Autre', sens: 'retour' });
+    expect((await premier())._id).toEqual(avant._id);
+    await patch(app, cookie, id, { pkDebut: 10 });
+    expect(await Segment.countDocuments({ campagne: id })).toBe(24);
+    expect(await premier()).toMatchObject({ pkDebut: 10, pkFin: 10.1 });
+  });
+
   it('changer de collecteur retire la campagne de l’appli de l’ancien et l’ajoute dans celle du nouveau', async () => {
     const { app, cookie } = await session(['administrateur']);
     const r = await route();
@@ -463,12 +492,14 @@ describe('DELETE /campaigns/:id', () => {
   const supprimer = (app: ReturnType<typeof nouvelleApp>, cookie: string, id: unknown) =>
     request(app).delete(`/api/v1/campaigns/${id}`).set('Cookie', cookie);
 
-  it('supprime une campagne préparée sans photo : 204', async () => {
+  it('supprime une campagne préparée sans photo, et ses segments : 204', async () => {
     const { app, cookie } = await session(['administrateur']);
     const col = await creerCompte(['collecteur']);
-    const c = await campagne(col._id, await route());
-    expect((await supprimer(app, cookie, c._id)).status).toBe(204);
+    const id = (await request(app).post('/api/v1/campaigns').set('Cookie', cookie).send(corps(await route(), col))).body.id as string;
+    expect(await Segment.countDocuments()).toBe(124);
+    expect((await supprimer(app, cookie, id)).status).toBe(204);
     expect(await Campaign.countDocuments()).toBe(0);
+    expect(await Segment.countDocuments()).toBe(0);
   });
 
   it('refuse après le démarrage (409), même sans photo', async () => {

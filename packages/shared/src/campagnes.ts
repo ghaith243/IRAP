@@ -41,10 +41,21 @@ export interface CampagneDetail {
     tronconsComplets: boolean;
   };
   avancement: Avancement;
+  couverture: Couverture;
   /** Statuts que l'utilisateur connecté peut donner à cette campagne (voir transitionsPossibles). */
   transitionsPossibles: StatutCampagne[];
   /** Précision GPS maximale acceptée, en mètres (paramètre collecte.precision_gps_max_m). */
   precisionMaxM: number;
+}
+
+/** Ce que les photos reçues couvrent de l'itinéraire (US-110). */
+export interface Couverture {
+  /** Segments de 100 m de la campagne. */
+  segments: number;
+  /** Segments qui ont au moins une photo. */
+  avecPhoto: number;
+  /** Photos trop loin du tracé, rattachées à aucun segment. */
+  horsItineraire: number;
 }
 
 /** Avancement d'une campagne : photos reçues par le serveur sur photos attendues. */

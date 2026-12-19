@@ -6,6 +6,7 @@ import { routesCampagnes } from './campagnes/routes';
 import { config } from './config';
 import { baseConnectee } from './db';
 import { repondreErreur } from './erreurs';
+import { routesPhotos } from './photos/routes';
 import { routesUtilisateurs } from './utilisateurs/routes';
 import { routesVoies } from './voies/routes';
 
@@ -71,9 +72,13 @@ export function createApp(auth: ConfigAuth, deps: Dependances = { verifierIA }) 
   // Routes (US-103, US-104) : lecture pour tout utilisateur connecté, écriture pour l'administrateur (voir voies/routes.ts).
   api.use('/routes', exigerBase, exigerConnexion(auth), routesVoies());
 
-  // Campagnes (US-106) : le collecteur voit les siennes, l'administrateur les voit toutes ; seul le collecteur
-  // change leur statut (rôle exigé route par route dans campagnes/routes.ts).
-  api.use('/campaigns', exigerBase, exigerConnexion(auth), exigerRole('collecteur', 'administrateur'), routesCampagnes(deps.photosDir ?? config.photosDir));
+  // Campagnes : le collecteur voit les siennes (US-106), les autres rôles les voient toutes (US-105, US-111).
+  // Le rôle de chaque écriture est exigé route par route dans campagnes/routes.ts.
+  const photosDir = deps.photosDir ?? config.photosDir;
+  api.use('/campaigns', exigerBase, exigerConnexion(auth), routesCampagnes(photosDir));
+
+  // Images des photos (US-111) : pour ceux qui parcourent la route.
+  api.use('/photos', exigerBase, exigerConnexion(auth), exigerRole('valideur', 'consultant'), routesPhotos(photosDir));
 
   app.use('/api/v1', api);
 

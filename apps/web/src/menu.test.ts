@@ -17,9 +17,9 @@ describe('elementsVisibles', () => {
     expect(chemins(['collecteur'])).toEqual(['/', '/collecte', '/test-pwa']);
   });
 
-  it('le valideur et le consultant ne voient que l’accueil', () => {
+  it('le valideur et le consultant voient les photos des campagnes (US-111)', () => {
     for (const role of ROLES.filter((r) => r !== 'administrateur' && r !== 'collecteur')) {
-      expect(chemins([role])).toEqual(['/', '/test-pwa']);
+      expect(chemins([role])).toEqual(['/', '/photos', '/test-pwa']);
     }
   });
 
@@ -91,9 +91,9 @@ describe('pageAccueilPour', () => {
     expect(pageAccueilPour(['administrateur', 'valideur'])).toBe('/admin/comptes');
   });
 
-  it('les autres → l’accueil', () => {
-    expect(pageAccueilPour(['valideur'])).toBe('/');
-    expect(pageAccueilPour(['consultant', 'valideur'])).toBe('/');
+  it('valideur ou consultant → /photos ; sans rôle → l’accueil', () => {
+    expect(pageAccueilPour(['valideur'])).toBe('/photos');
+    expect(pageAccueilPour(['consultant', 'valideur'])).toBe('/photos');
     expect(pageAccueilPour([])).toBe('/');
   });
 });

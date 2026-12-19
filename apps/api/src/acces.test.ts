@@ -13,11 +13,13 @@
  */
 import { longueurTraceKm, type Role } from '@irap/shared';
 import mongoose from 'mongoose';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { Campaign, Route } from './models';
+import { Campaign, Photo, Route } from './models';
 import { DELAI_DEMARRAGE_MS, arreterBaseDeTest, demarrerBaseDeTest, viderBase } from './test/base-memoire';
-import { JPEG, MOT_DE_PASSE, TOUS_LES_ROLES, connecterAvec, creerCompte, metadonneesPhoto, nouvelleApp, ouvrirSession } from './test/aides';
+import { JPEG, MOT_DE_PASSE, PHOTOS_DIR_TEST, TOUS_LES_ROLES, connecterAvec, creerCompte, metadonneesPhoto, nouvelleApp, ouvrirSession } from './test/aides';
 import { listerRoutes } from './test/liste-routes';
 
 /** 'public' : sans connexion. 'connecte' : tout utilisateur connecté. Sinon : les rôles autorisés (au moins un suffit). */
@@ -34,6 +36,8 @@ interface Contexte {
   idCampagneStatut: string;
   /** Une campagne en cours, confiée au compte connecté s'il est collecteur : elle peut recevoir des photos. */
   idCampagneEnCours: string;
+  /** Une photo de cette campagne, avec son fichier. */
+  idPhoto: string;
   /** Un compte collecteur actif, pour créer une campagne. */
   idCollecteur: string;
 }
@@ -90,10 +94,10 @@ const ACCES: LigneAcces[] = [
     appel: (c) => `/routes/${c.idRoute}/troncons`,
     corps: () => ({ troncons: [{ pkDebut: 0, pkFin: 1, vitesseLimite: 90 }] }),
   },
-  // Campagnes (US-105, US-106) : le collecteur voit les siennes, l'administrateur toutes et les gère ;
+  // Campagnes (US-105, US-106, US-111) : le collecteur voit les siennes, les autres rôles toutes, l'administrateur les gère ;
   // le statut change selon TRANSITIONS_STATUT (collecteur sur ses campagnes, administrateur pour rouvrir).
-  { methode: 'GET', chemin: '/campaigns', acces: ['collecteur', 'administrateur'] },
-  { methode: 'GET', chemin: '/campaigns/:id', acces: ['collecteur', 'administrateur'], appel: (c) => `/campaigns/${c.idCampagne}` },
+  { methode: 'GET', chemin: '/campaigns', acces: 'connecte' },
+  { methode: 'GET', chemin: '/campaigns/:id', acces: 'connecte', appel: (c) => `/campaigns/${c.idCampagne}` },
   {
     methode: 'POST',
     chemin: '/campaigns',
@@ -117,6 +121,8 @@ const ACCES: LigneAcces[] = [
     photo: (c) => JSON.stringify(metadonneesPhoto(c.idCampagneEnCours)),
     succes: 201,
   },
+  { methode: 'GET', chemin: '/campaigns/:id/photos', acces: ['valideur', 'consultant'], appel: (c) => `/campaigns/${c.idCampagneEnCours}/photos` },
+  { methode: 'GET', chemin: '/photos/:id/file', acces: ['valideur', 'consultant'], appel: (c) => `/photos/${c.idPhoto}/file` },
   { methode: 'DELETE', chemin: '/campaigns/:id', acces: ADMIN, appel: (c) => `/campaigns/${c.idCampagne}`, succes: 204 },
   { methode: 'GET', chemin: '/users', acces: ADMIN },
   {
@@ -180,7 +186,17 @@ describe.each(ACCES)('$methode $chemin', (ligne) => {
       ? campagne
       : await Campaign.create({ route: autreRoute._id, sens: 'aller', date: new Date('2026-11-22'), collecteur: idCollecteur, statut: 'terminee' });
     const enCours = await Campaign.create({ route: autreRoute._id, sens: 'aller', date: new Date('2026-11-23'), collecteur: idCollecteur, statut: 'en_cours' });
+    const photo = await Photo.create({
+      clientId: crypto.randomUUID(),
+      campagne: enCours._id,
+      fichier: 'acces/photo.jpg',
+      position: { type: 'Point', coordinates: [10.5, 33.3] },
+      prisLe: new Date('2026-11-23'),
+    });
+    mkdirSync(path.join(PHOTOS_DIR_TEST, 'acces'), { recursive: true });
+    writeFileSync(path.join(PHOTOS_DIR_TEST, 'acces', 'photo.jpg'), JPEG);
     return {
+      idPhoto: String(photo._id),
       idCampagneEnCours: String(enCours._id),
       idCompte: String(cible._id),
       idRoute: String(route._id),
@@ -268,6 +284,7 @@ describe('les rôles se cumulent, mais l’administrateur n’a pas les droits d
       idCampagne: String(new mongoose.Types.ObjectId()),
       idCampagneStatut: String(new mongoose.Types.ObjectId()),
       idCampagneEnCours: String(new mongoose.Types.ObjectId()),
+      idPhoto: String(new mongoose.Types.ObjectId()),
       idCollecteur: String(new mongoose.Types.ObjectId()),
     };
     for (const l of reservees) expect((await appeler(app, l, c, cookie)).status, cle(l.methode, l.chemin)).toBe(403);

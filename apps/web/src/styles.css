@@ -883,3 +883,53 @@ a.bouton.principal {
 .vignettes button.envoi-refusee {
   border: 2px solid var(--ko);
 }
+
+/* Carte et visionneuse des photos (US-111) */
+.visionneuse {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.visionneuse-image {
+  display: grid;
+  place-items: center;
+  margin-top: 0.75rem;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #11161d;
+  color: #fff;
+}
+
+.visionneuse-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.visionneuse input[type='range'] {
+  width: 100%;
+  margin: 0.75rem 0;
+}
+
+.infobulle-photo {
+  text-align: center;
+}
+
+.infobulle-photo img {
+  display: block;
+  object-fit: cover;
+}
+
+@media (max-width: 800px) {
+  .visionneuse {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Sur téléphone, la photo d'abord, la carte dessous. */
+  .visionneuse .carte {
+    order: 1;
+  }
+}

@@ -36,11 +36,11 @@ describe('destinationApresConnexion', () => {
     expect(destinationApresConnexion({ pathname: '/admin/comptes', search: '?actif=true' }, admin)).toBe('/admin/comptes?actif=true');
   });
 
-  it('sans page demandée : collecteur → /collecte (même administrateur), administrateur seul → /admin/comptes, autres → /', () => {
+  it('sans page demandée : collecteur → /collecte (même administrateur), administrateur seul → /admin/comptes, valideur → /photos', () => {
     expect(destinationApresConnexion(undefined, collecteur)).toBe('/collecte');
     expect(destinationApresConnexion(undefined, { roles: ['collecteur', 'administrateur'], doitChangerMotDePasse: false })).toBe('/collecte');
     expect(destinationApresConnexion(undefined, admin)).toBe('/admin/comptes');
-    expect(destinationApresConnexion(null, { roles: ['valideur'], doitChangerMotDePasse: false })).toBe('/');
+    expect(destinationApresConnexion(null, { roles: ['valideur'], doitChangerMotDePasse: false })).toBe('/photos');
   });
 
   it('une demande qui est une adresse extérieure ou /connexion comme page demandée arrive quand même à sa page d’arrivée', () => {

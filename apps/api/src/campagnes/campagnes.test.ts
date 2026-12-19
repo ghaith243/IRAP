@@ -48,12 +48,11 @@ describe('accès aux campagnes', () => {
     expect((await request(app).get('/api/v1/campaigns')).status).toBe(401);
   });
 
-  it('refuse le valideur et le consultant : 403', async () => {
+  it('le valideur et le consultant lisent les campagnes (US-111), mais ne changent pas leur statut : 403', async () => {
     for (const role of ['valideur', 'consultant'] as Role[]) {
       const { cookie } = await utilisateur(`${role}@irap.local`, [role]);
-      for (const chemin of ['/api/v1/campaigns', '/api/v1/campaigns/665f1c2e9b1e8a0012345678']) {
-        expect((await request(app).get(chemin).set('Cookie', cookie)).status).toBe(403);
-      }
+      expect((await request(app).get('/api/v1/campaigns').set('Cookie', cookie)).status).toBe(200);
+      expect((await request(app).get('/api/v1/campaigns/665f1c2e9b1e8a0012345678').set('Cookie', cookie)).status).toBe(404);
       expect((await request(app).patch('/api/v1/campaigns/665f1c2e9b1e8a0012345678/statut').set('Cookie', cookie).send({ statut: 'en_cours' })).status).toBe(403);
     }
   });

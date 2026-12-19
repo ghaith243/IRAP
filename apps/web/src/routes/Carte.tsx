@@ -1,7 +1,7 @@
 /** Carte Leaflet (react-leaflet) sur les tuiles OpenStreetMap, avec leur attribution obligatoire. */
 import type { LatLngBoundsExpression, LatLngTuple } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { MapContainer, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
 
 export interface LigneCarte {
@@ -32,13 +32,13 @@ function Cadrage({ limites, cle }: { limites: LatLngBoundsExpression | null; cle
   return null;
 }
 
-export function Carte({ lignes, hauteur = 360 }: { lignes: LigneCarte[]; hauteur?: number }) {
+export function Carte({ lignes, hauteur = 360, children }: { lignes: LigneCarte[]; hauteur?: number; children?: ReactNode }) {
   const points = lignes.flatMap((l) => l.coordinates.map(versLatLng));
   const limites: LatLngBoundsExpression | null = points.length > 0 ? points : null;
   const cle = points.length === 0 ? 'vide' : `${points.length}|${points[0]!.join(',')}|${points.at(-1)!.join(',')}`;
 
   return (
-    <MapContainer center={CENTRE_MEDENINE} zoom={9} style={{ height: hauteur }} className="carte" scrollWheelZoom={false}>
+    <MapContainer center={CENTRE_MEDENINE} zoom={9} style={{ height: hauteur }} className="carte" scrollWheelZoom={false} preferCanvas>
       <TileLayer attribution={ATTRIBUTION} url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={19} />
       {lignes.map((l) => (
         <Polyline
@@ -49,6 +49,7 @@ export function Carte({ lignes, hauteur = 360 }: { lignes: LigneCarte[]; hauteur
           {l.infobulle && <Tooltip sticky>{l.infobulle}</Tooltip>}
         </Polyline>
       ))}
+      {children}
       <Cadrage limites={limites} cle={cle} />
     </MapContainer>
   );

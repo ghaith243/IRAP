@@ -1,6 +1,6 @@
 /** Réception des photos (US-109). */
 import type { StatutCampagne } from '@irap/shared';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -171,13 +171,61 @@ describe('rattachement aux segments (US-110)', () => {
     const m = metadonneesPhoto(id, { ...sur(0.5), vitesseKmh: 55 });
     await envoyer(m);
     const attendu = await segmentDe(m.clientId);
-    await Segment.updateOne({ _id: attendu!._id }, { $set: { 'attributs.0.valeurFinale': 'aucun', statut: 'valide' } });
+    await Segment.updateOne({ _id: attendu!._id }, { $set: { 'attributs.0.valeurFinale': 'presente', statut: 'valide' } });
     await Photo.updateOne({ clientId: m.clientId }, { segment: null, pk: null });
 
     const r = await rattacherCampagne((await lireItineraire(id))!, 30);
     expect(r).toEqual({ segments: 124, photos: 1, avecPhoto: 1, horsItineraire: 0 });
     const apres = await segmentDe(m.clientId);
     expect(apres).toMatchObject({ _id: attendu!._id, statut: 'valide', vitesseMoyenneKmh: 55 });
-    expect(apres!.attributs[0]!.valeurFinale).toBe('aucun');
+    expect(apres!.attributs[0]!.valeurFinale).toBe('presente');
+  });
+});
+
+describe('parcourir les photos (US-111)', () => {
+  const sur = (t: number) => ({ lon: 10.5 + 0.1 * t, lat: 33.3 + 0.1 * t });
+
+  it('GET /campaigns/:id/photos : dans l’ordre des PK, inversé au retour, photos hors itinéraire à la fin', async () => {
+    const { app, id, envoyer } = await contexte();
+    const { cookie } = await connecterAvec(app, ['valideur']);
+    const lire = () => request(app).get(`/api/v1/campaigns/${id}/photos`).set('Cookie', cookie);
+    expect((await lire()).body).toEqual([]);
+
+    await envoyer(metadonneesPhoto(id, { ...sur(0.5), capDeg: 40 }));
+    await envoyer(metadonneesPhoto(id, { lon: 11, lat: 33.35 }));
+    await envoyer(metadonneesPhoto(id, sur(0.1)));
+    const { body } = await lire();
+    expect(body.map((p: { horsItineraire: boolean }) => p.horsItineraire)).toEqual([false, false, true]);
+    expect(body[0].pk).toBeCloseTo(1.24, 1);
+    expect(body[1]).toMatchObject({ lat: 33.35, lon: 10.55, capDeg: 40, vitesseKmh: 62.5, precisionM: 5, prisLe: '2026-12-20T08:00:00.000Z' });
+    expect(body[1].segment.pkDebut).toBeLessThanOrEqual(body[1].pk);
+    expect(body[1].segment.pkFin).toBeGreaterThanOrEqual(body[1].pk);
+    expect(body[2]).toMatchObject({ pk: null, segment: null });
+
+    await Campaign.updateOne({ _id: id }, { sens: 'retour' });
+    expect((await lire()).body[0].pk).toBeCloseTo(6.2, 1);
+  });
+
+  it('GET /photos/:id/file : l’image, ou la miniature avec ?size=thumb', async () => {
+    const { app, id, envoyer } = await contexte();
+    const { cookie } = await connecterAvec(app, ['consultant']);
+    const mini = Buffer.concat([JPEG, Buffer.from('mini')]);
+    const m = metadonneesPhoto(id);
+    const { photoId } = (await envoyer(m, id, JPEG, mini)).body as { photoId: string };
+    const lire = (suite: string) => request(app).get(`/api/v1/photos/${suite}`).set('Cookie', cookie);
+
+    const image = await lire(`${photoId}/file`);
+    expect(image.status).toBe(200);
+    expect(image.headers['content-type']).toBe('image/jpeg');
+    expect(image.headers['cache-control']).toContain('private');
+    expect(image.body).toEqual(JPEG);
+    expect((await lire(`${photoId}/file?size=thumb`)).body).toEqual(mini);
+    expect((await lire(`${photoId}/file?size=xl`)).status).toBe(400);
+
+    for (const inconnue of ['665f1c2e9b1e8a0012345678', 'pas-un-id']) expect((await lire(`${inconnue}/file`)).status).toBe(404);
+    rmSync(path.join(PHOTOS_DIR_TEST, id, `${m.clientId}.jpg`));
+    const perdue = await lire(`${photoId}/file`);
+    expect(perdue.status).toBe(404);
+    expect(perdue.body.code).toBe('introuvable');
   });
 });

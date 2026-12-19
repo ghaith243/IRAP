@@ -4,6 +4,7 @@ import { useAuth } from './auth/contexte';
 import { RouteProtegee } from './auth/RouteProtegee';
 import { RouteRole } from './auth/RouteRole';
 import { elementsVisibles } from './menu';
+import { Annotation } from './pages/Annotation';
 import { Accueil } from './pages/Accueil';
 import { ChangerMotDePasse } from './pages/ChangerMotDePasse';
 import { Collecte } from './pages/Collecte';
@@ -113,6 +114,9 @@ export function App() {
             <Route element={<RouteRole chemin="/validation" />}>
               <Route path="/validation" element={<CampagnesPhotos titre="Campagnes à valider" chemin="/validation" />} />
               <Route path="/validation/:id" element={<Validation />} />
+            </Route>
+            <Route element={<RouteRole chemin="/annotation" />}>
+              <Route path="/annotation" element={<Annotation />} />
             </Route>
             {/* Collecte (US-106) : collecteur seulement. Un administrateur sans ce rôle reçoit « Accès refusé ». */}
             <Route element={<RouteRole chemin="/collecte" />}>

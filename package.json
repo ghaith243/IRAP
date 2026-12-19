@@ -18,7 +18,8 @@
     "import-trace": "npm run import-trace -w @irap/api --",
     "export-trace": "npm run export-trace -w @irap/api --",
     "verifier-trace": "npm run verifier-trace -w @irap/api --",
-    "rattacher": "npm run rattacher -w @irap/api"
+    "rattacher": "npm run rattacher -w @irap/api",
+    "importer-images": "npm run importer-images -w @irap/api --"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

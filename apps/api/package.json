@@ -12,7 +12,8 @@
     "import-trace": "tsx src/scripts/import-trace.ts",
     "export-trace": "tsx src/scripts/export-trace.ts",
     "verifier-trace": "tsx src/scripts/verifier-trace.ts",
-    "rattacher": "tsx src/scripts/rattacher.ts"
+    "rattacher": "tsx src/scripts/rattacher.ts",
+    "importer-images": "tsx src/scripts/importer-images.ts"
   },
   "dependencies": {
     "@irap/shared": "*",

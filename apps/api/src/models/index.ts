@@ -1,4 +1,5 @@
 export * from './campaign';
+export * from './image-entrainement';
 export * from './parametre';
 export * from './photo';
 export * from './risque';

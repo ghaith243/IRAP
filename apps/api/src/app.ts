@@ -1,4 +1,5 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { routesAnnotation } from './annotation/routes';
 import type { ConfigAuth } from './auth/configuration';
 import { exigerConnexion, exigerRole } from './auth/middleware';
 import { routesAuth } from './auth/routes';
@@ -85,6 +86,9 @@ export function createApp(auth: ConfigAuth, deps: Dependances = { verifierIA }) 
 
   // Segments (US-206) : le valideur décide, le consultant lit (voir segments/routes.ts).
   api.use('/segments', exigerBase, exigerConnexion(auth), routesSegments());
+
+  // Annotation des images d'entraînement (IA-201) : le valideur annote, l'administrateur exporte.
+  api.use('/annotation', exigerBase, exigerConnexion(auth), routesAnnotation(photosDir));
 
   app.use('/api/v1', api);
 

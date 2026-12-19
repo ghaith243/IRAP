@@ -31,6 +31,8 @@ export const ELEMENTS_MENU: readonly ElementMenu[] = [
   { chemin: '/photos', libelle: 'Photos', roles: ['valideur', 'consultant'] },
   // Couvre aussi /validation/:id (photo et 8 attributs d'un segment, US-206).
   { chemin: '/validation', libelle: 'Validation', roles: ['valideur'] },
+  // Images d'entraînement de l'IA (IA-201) : le valideur annote, l'administrateur suit l'avancement et exporte.
+  { chemin: '/annotation', libelle: 'Annotation', roles: ['valideur', 'administrateur'] },
   { chemin: '/admin/comptes', libelle: 'Comptes', roles: ['administrateur'] },
   // Couvre aussi /admin/routes/nouvelle et /admin/routes/:id.
   { chemin: '/admin/routes', libelle: 'Routes', roles: ['administrateur'] },

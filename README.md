@@ -183,6 +183,19 @@ py ml/extraire_images.py --entree data/videos --sortie data/images
 Le script écrit les images et `data/images/manifeste.csv` (fichier, trajet, instant, netteté).
 S'il écarte trop ou trop peu d'images, ajustez `--seuil-nettete` (défaut 60) et `--seuil-doublon` (défaut 4).
 
+4. **Importez** les images dans la plateforme (IA-201), depuis `data/images` ou un autre dossier (`-- --dossier data/autre`) :
+
+```powershell
+npm run importer-images
+```
+
+Les images sont copiées dans `PHOTOS_DIR/entrainement`. On peut relancer la commande après avoir ajouté des images : celles qui sont déjà importées gardent leur annotation.
+
+5. **Annotez** dans « Annotation » (rôle `valideur`), sans proposition de l'IA. Au clavier : `1` à `3` choisissent la valeur de l'attribut surligné, `V` enregistre, `R` reprend les valeurs de l'image précédente, `←` y revient. « Écarter » retire une image illisible. On peut s'arrêter à tout moment : on reprend à la même image.
+6. **Exportez** le CSV (rôle `administrateur`, même écran) : le nom de l'image et les 8 attributs, une ligne par image annotée.
+
+Chaque base a ses propres annotations. Si chacun annote sur son PC, donnez à chacun des trajets différents, puis réunissez les CSV.
+
 ## 8. Collecter une campagne (US-106, US-107, US-108)
 
 L'application du collecteur est à `/collecte` (rôle `collecteur` seulement : un administrateur sans ce rôle n'a pas « Collecte » dans le menu et reçoit « Accès refusé » ; pour qu'il collecte, on ajoute le rôle `collecteur` à son compte, voir `docs/acces.md`) : liste des campagnes, liste de contrôle avant le départ, écran de collecte en paysage, puis « Mes photos » (`/collecte/<id>/photos`).

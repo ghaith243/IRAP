@@ -1084,3 +1084,39 @@ button[aria-pressed='true'] {
     min-width: 0;
   }
 }
+
+/* Annotation des images d'entraînement (IA-201) */
+.annotation .valeurs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.annotation .valeurs button {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.9rem;
+}
+
+.annotation .valeurs button[aria-pressed='true'] {
+  background: var(--bleu);
+  color: #fff;
+}
+
+.annotation tr.attribut-actif {
+  background: var(--bleu-clair);
+  box-shadow: inset 4px 0 0 var(--bleu);
+}
+
+.annotation th {
+  width: 9rem;
+  font-size: 0.9rem;
+}
+
+.boutons-annotation {
+  flex-wrap: wrap;
+}
+
+.nom-image {
+  overflow-wrap: anywhere;
+}

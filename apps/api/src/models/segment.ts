@@ -1,4 +1,4 @@
-import { CATEGORIES_USAGERS, CODES_ATTRIBUTS, ORIGINES, estValeurAutorisee } from '@irap/shared';
+import { CATEGORIES_USAGERS, CODES_ATTRIBUTS, ORIGINES, STATUTS_SEGMENT, estValeurAutorisee } from '@irap/shared';
 import { Schema, model, type InferSchemaType } from 'mongoose';
 import { ligneSchema } from './geojson';
 
@@ -52,7 +52,11 @@ const segmentSchema = new Schema(
     geometrie: { type: ligneSchema, required: true },
     vitesseMoyenneKmh: { type: Number, default: null },
     attributs: { type: [attributSchema], default: [] },
-    statut: { type: String, enum: ['a_valider', 'valide', 'rejete'], default: 'a_valider' },
+    statut: { type: String, enum: [...STATUTS_SEGMENT], default: 'a_valider' },
+    // Dernière décision du valideur, validation ou rejet (US-206), et le temps qu'elle a pris (F2.8).
+    controlePar: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    controleLe: { type: Date, default: null },
+    dureeControleS: { type: Number, default: null, min: 0 },
     resultats: {
       type: new Schema(
         Object.fromEntries(CATEGORIES_USAGERS.map((c) => [c, { type: resultatSchema, default: null }])),

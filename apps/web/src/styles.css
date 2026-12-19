@@ -933,3 +933,154 @@ a.bouton.principal {
     order: 1;
   }
 }
+
+/* Validation des segments (US-206) */
+.validation {
+  display: grid;
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.validation-barre {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.validation-barre h2 {
+  margin: 0;
+  text-align: center;
+}
+
+.validation .visionneuse-image {
+  margin-top: 0.75rem;
+}
+
+.statut-segment-valide {
+  background: #d9f2e0;
+}
+
+.statut-segment-rejete {
+  background: #fdf0ef;
+  color: var(--ko);
+}
+
+.attributs {
+  width: 100%;
+  margin: 0.75rem 0;
+  border-collapse: collapse;
+}
+
+.attributs th,
+.attributs td {
+  padding: 0.2rem 0.4rem;
+  border-bottom: 1px solid var(--bord);
+  line-height: 1.2;
+  text-align: left;
+}
+
+.attributs label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.attributs thead th {
+  color: var(--discret);
+  font-weight: 400;
+}
+
+.attributs select {
+  width: 100%;
+  min-width: 13rem;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--bord);
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+}
+
+.attributs tr.a-controler {
+  background: #ffeedd;
+}
+
+.confiance-faible {
+  color: #a84300;
+  font-weight: 700;
+}
+
+.origine {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: var(--bleu-clair);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.origine-valide {
+  background: #d9f2e0;
+}
+
+.origine-a_controler,
+.origine-a_saisir {
+  background: #ffd9b8;
+  color: #7a3200;
+}
+
+kbd {
+  padding: 0 0.35rem;
+  border: 1px solid var(--bord);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--discret);
+  font-size: 0.8rem;
+}
+
+button[aria-pressed='true'] {
+  border-color: var(--bleu);
+  background: var(--bleu-clair);
+}
+
+@media (max-width: 800px) {
+  .validation {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .validation-barre h2 {
+    font-size: 1rem;
+  }
+
+  .attributs kbd {
+    display: none;
+  }
+
+  /* Une ligne pour le nom, une ligne pour le menu, la confiance et l'origine. */
+  .attributs thead {
+    display: none;
+  }
+
+  .attributs tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    border-bottom: 1px solid var(--bord);
+  }
+
+  .attributs th,
+  .attributs td {
+    border-bottom: 0;
+  }
+
+  .attributs th {
+    grid-column: 1 / -1;
+  }
+
+  .attributs select {
+    min-width: 0;
+  }
+}

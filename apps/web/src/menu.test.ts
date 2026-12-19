@@ -1,4 +1,3 @@
-import { ROLES } from '@irap/shared';
 import { describe, expect, it } from 'vitest';
 import { ELEMENTS_MENU, elementsVisibles, pageAccueilPour, peutAcceder, rolesRequis } from './menu';
 
@@ -18,9 +17,13 @@ describe('elementsVisibles', () => {
   });
 
   it('le valideur et le consultant voient les photos des campagnes (US-111)', () => {
-    for (const role of ROLES.filter((r) => r !== 'administrateur' && r !== 'collecteur')) {
-      expect(chemins([role])).toEqual(['/', '/photos', '/test-pwa']);
-    }
+    expect(chemins(['consultant'])).toEqual(['/', '/photos', '/test-pwa']);
+    expect(chemins(['valideur'])).toContain('/photos');
+  });
+
+  it('la validation est réservée au valideur (US-206)', () => {
+    expect(chemins(['valideur'])).toEqual(['/', '/photos', '/validation', '/test-pwa']);
+    expect(rolesRequis('/validation')).toEqual(['valideur']);
   });
 
   it('les rôles se cumulent : un seul rôle en commun suffit', () => {

@@ -19,8 +19,11 @@ jobs:
       # Les tests de l'API lancent un vrai MongoDB 7.0 en mémoire : on garde son binaire entre deux exécutions.
       - uses: actions/cache@v4
         with:
-          path: node_modules/.cache/mongodb-memory-server
-          key: mongodb-memory-server-7.0.14-${{ runner.os }}
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-7.0.14-${{ runner.os }}
+      # Un seul téléchargement, avant les tests : sinon plusieurs fichiers de test le lancent en même temps et se gênent.
+      - run: |
+          node -e "require('mongodb-memory-server').MongoBinary.getPath({ version: '7.0.14' }).then(console.log)"
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test

@@ -1,4 +1,4 @@
-/** Campagnes commencées, pour le valideur et le consultant (US-111) : on en choisit une pour parcourir ses photos. */
+/** Campagnes commencées : on en choisit une pour parcourir ses photos (US-111) ou valider ses segments (US-206). */
 import type { CampagneGestion } from '@irap/shared';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -8,7 +8,7 @@ import { LIBELLE_SENS, LIBELLE_STATUT, dateFr } from '../campagnes/libelles';
 import { messageErreur } from '../erreurs';
 import { pk } from '../format';
 
-export function CampagnesPhotos() {
+export function CampagnesPhotos({ titre = 'Photos des campagnes', chemin = '/photos' }: { titre?: string; chemin?: string }) {
   const [campagnes, setCampagnes] = useState<CampagneGestion[] | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
 
@@ -24,7 +24,7 @@ export function CampagnesPhotos() {
 
   return (
     <section>
-      <h1>Photos des campagnes</h1>
+      <h1>{titre}</h1>
       {erreur && (
         <p className="alerte" role="alert">
           {erreur}
@@ -48,7 +48,7 @@ export function CampagnesPhotos() {
               {campagnes.map((c) => (
                 <tr key={c.id}>
                   <td data-libelle="Route">
-                    <Link to={`/photos/${c.id}`}>{c.routeNom}</Link>
+                    <Link to={`${chemin}/${c.id}`}>{c.routeNom}</Link>
                     <span className="discret">
                       {' '}
                       · PK {pk(c.pkDebut)} à {pk(c.pkFin)}

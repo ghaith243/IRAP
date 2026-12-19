@@ -1,0 +1,78 @@
+/** Validation des segments par un humain (F2.3, US-206) : l'IA propose, le valideur décide. */
+import { CODES_ATTRIBUTS, type CodeAttribut, type Origine } from './attributs';
+import type { PhotoCampagne } from './photos';
+
+export const STATUTS_SEGMENT = ['a_valider', 'valide', 'rejete'] as const;
+export type StatutSegment = (typeof STATUTS_SEGMENT)[number];
+
+/** Un segment dans GET /campaigns/:id/segments. */
+export interface ResumeSegment {
+  id: string;
+  numero: number;
+  pkDebut: number;
+  pkFin: number;
+  statut: StatutSegment;
+  /** Identifiants de ses photos, dans l'ordre de prise. */
+  photos: string[];
+}
+
+/** Réponse de GET /campaigns/:id/segments : les segments qui ont une photo, dans l'ordre du parcours. */
+export interface SegmentsCampagne {
+  /** Sous cette confiance, la proposition de l'IA est « à contrôler » (paramètre ia.seuil_confiance). */
+  seuilConfiance: number;
+  segments: ResumeSegment[];
+}
+
+export interface AttributSegment {
+  nom: CodeAttribut;
+  /** Proposition de l'IA : jamais écrasée par la décision du valideur. */
+  valeurIA: string | null;
+  confiance: number | null;
+  valeurFinale: string | null;
+  origine: Origine | null;
+}
+
+/** Réponse de GET /segments/:id et de PUT /segments/:id/attributes. */
+export interface SegmentDetail {
+  id: string;
+  campagne: string;
+  numero: number;
+  pkDebut: number;
+  pkFin: number;
+  vitesseMoyenneKmh: number | null;
+  statut: StatutSegment;
+  /** Les 8 attributs, toujours dans l'ordre de CODES_ATTRIBUTS. */
+  attributs: AttributSegment[];
+  photos: Pick<PhotoCampagne, 'id' | 'pk' | 'prisLe' | 'capDeg' | 'vitesseKmh'>[];
+  /** Dernière décision, null si personne n'a encore contrôlé ce segment. */
+  controle: { par: string; le: string } | null;
+  /** À renvoyer avec la décision : elle est refusée si le segment a changé entre-temps. */
+  version: string;
+}
+
+/** Corps de PUT /segments/:id/attributes. */
+export type CorpsDecision = {
+  version: string;
+  /** Temps passé sur l'écran, de l'affichage à la décision (F2.8). */
+  dureeS?: number;
+} & ({ decision: 'valider'; attributs: Record<CodeAttribut, string> } | { decision: 'rejeter' });
+
+/** D'où vient une valeur choisie par le valideur, d'après ce que l'IA proposait (F2.4). */
+export function origineDecision(valeurIA: string | null, valeurFinale: string): Origine {
+  if (valeurIA === null) return 'manuelle';
+  return valeurIA === valeurFinale ? 'validee' : 'corrigee';
+}
+
+/** Remet les attributs lus en base dans l'ordre du cahier des charges, en complétant ceux qui manquent. */
+export function completerAttributs(lus: readonly (Partial<AttributSegment> & { nom: string })[]): AttributSegment[] {
+  return CODES_ATTRIBUTS.map((nom) => {
+    const a = lus.find((x) => x.nom === nom);
+    return {
+      nom,
+      valeurIA: a?.valeurIA ?? null,
+      confiance: a?.confiance ?? null,
+      valeurFinale: a?.valeurFinale ?? null,
+      origine: a?.origine ?? null,
+    };
+  });
+}

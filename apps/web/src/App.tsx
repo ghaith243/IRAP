@@ -12,6 +12,7 @@ import { Connexion } from './pages/Connexion';
 import { MesPhotos } from './pages/MesPhotos';
 import { CampagnesPhotos } from './pages/CampagnesPhotos';
 import { TestPwa } from './pages/TestPwa';
+import { Validation } from './pages/Validation';
 import { Visionneuse } from './pages/Visionneuse';
 import { Campagnes } from './pages/admin/Campagnes';
 import { Comptes } from './pages/admin/Comptes';
@@ -108,6 +109,10 @@ export function App() {
             <Route element={<RouteRole chemin="/photos" />}>
               <Route path="/photos" element={<CampagnesPhotos />} />
               <Route path="/photos/:id" element={<Visionneuse />} />
+            </Route>
+            <Route element={<RouteRole chemin="/validation" />}>
+              <Route path="/validation" element={<CampagnesPhotos titre="Campagnes à valider" chemin="/validation" />} />
+              <Route path="/validation/:id" element={<Validation />} />
             </Route>
             {/* Collecte (US-106) : collecteur seulement. Un administrateur sans ce rôle reçoit « Accès refusé ». */}
             <Route element={<RouteRole chemin="/collecte" />}>

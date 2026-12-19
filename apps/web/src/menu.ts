@@ -29,6 +29,8 @@ export const ELEMENTS_MENU: readonly ElementMenu[] = [
   { chemin: '/collecte', libelle: 'Collecte', roles: ['collecteur'] },
   // Couvre aussi /photos/:id (carte et visionneuse d'une campagne, US-111).
   { chemin: '/photos', libelle: 'Photos', roles: ['valideur', 'consultant'] },
+  // Couvre aussi /validation/:id (photo et 8 attributs d'un segment, US-206).
+  { chemin: '/validation', libelle: 'Validation', roles: ['valideur'] },
   { chemin: '/admin/comptes', libelle: 'Comptes', roles: ['administrateur'] },
   // Couvre aussi /admin/routes/nouvelle et /admin/routes/:id.
   { chemin: '/admin/routes', libelle: 'Routes', roles: ['administrateur'] },

@@ -7,3 +7,4 @@ export * from './photos';
 export * from './routes';
 export * from './trace';
 export * from './troncons';
+export * from './validation';

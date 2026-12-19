@@ -58,6 +58,11 @@ export function createApp(auth: ConfigAuth, deps: Dependances = { verifierIA }) 
   app.use((req, res, next) => (estEcritureRouteAvecTrace(req) ? next() : jsonGlobal(req, res, next)));
 
   const api = express.Router();
+  // Rien de ce que répond l'API ne reste dans un cache. Les images ont leur propre règle (fichiers.ts).
+  api.use((_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
 
   api.get('/health', async (_req, res) => {
     res.json({

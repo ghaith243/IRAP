@@ -1,6 +1,9 @@
 import react from '@vitejs/plugin-react';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+
+const dossier = (relatif: string) => fileURLToPath(new URL(relatif, import.meta.url));
 
 export default defineConfig({
   plugins: [
@@ -36,6 +39,8 @@ export default defineConfig({
     host: true, // visible sur le réseau local (téléphone en Wi-Fi)
     port: 5173,
     proxy: { '/api': 'http://localhost:3000' },
+    // Sans cette liste, Vite sert tout le dépôt à qui connaît l'adresse, data/photos compris, sans aucune connexion.
+    fs: { allow: [dossier('.'), dossier('../../packages/shared'), dossier('../../node_modules')] },
     // Tunnels HTTPS pour tester la caméra et le GPS sur un vrai téléphone.
     allowedHosts: ['.trycloudflare.com', '.ngrok-free.app', '.ngrok.app'],
   },

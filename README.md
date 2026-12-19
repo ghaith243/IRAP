@@ -245,6 +245,7 @@ irap-medenine/
 - **`docker` ne répond pas** : démarrez Docker Desktop et attendez l'icône verte. Docker Desktop a besoin de WSL 2 (`wsl --install`, puis redémarrage).
 - **Port déjà utilisé** (3000, 5173, 8000, 8080 ou 27017) : `netstat -ano | findstr :3000` donne le PID du programme à fermer.
 - **L'API affiche « MongoDB injoignable »** : lancez `docker compose up -d mongo` ; l'API réessaie toute seule toutes les 5 s.
+- **« Email ou mot de passe incorrect » avec le bon mot de passe** : un MongoDB installé sur le PC répond peut-être à la place de celui de Docker. Dans `.env`, mettez `MONGO_PORT=27018` et `MONGO_URL=mongodb://127.0.0.1:27018/irap`, puis `docker compose up -d mongo ia` et relancez `npm run dev`.
 - **`npm run seed` échoue sur le mot de passe** : choisissez `SEED_ADMIN_PASSWORD` dans `.env` (8 caractères minimum).
 - **Le téléphone affiche encore l'ancienne version** : la PWA garde ses fichiers en cache. Fermez-la complètement et rouvrez-la.
 

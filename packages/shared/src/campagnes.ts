@@ -42,10 +42,18 @@ export interface CampagneDetail {
   };
   avancement: Avancement;
   couverture: Couverture;
+  analyse: AnalyseIA;
   /** Statuts que l'utilisateur connecté peut donner à cette campagne (voir transitionsPossibles). */
   transitionsPossibles: StatutCampagne[];
   /** Précision GPS maximale acceptée, en mètres (paramètre collecte.precision_gps_max_m). */
   precisionMaxM: number;
+}
+
+/** Photos de l'itinéraire selon l'état de leur analyse par l'IA (US-205). */
+export interface AnalyseIA {
+  analysees: number;
+  enAttente: number;
+  erreurs: number;
 }
 
 /** Ce que les photos reçues couvrent de l'itinéraire (US-110). */

@@ -1,5 +1,5 @@
 import type { Role } from '@irap/shared';
-import { pageAccueilPour } from '../menu';
+import { pageAccueilPour, peutOuvrir } from '../menu';
 
 /**
  * Page où renvoyer l'utilisateur après sa connexion : celle qu'il demandait, sinon l'accueil.
@@ -16,10 +16,12 @@ export function cheminDeRetour(depuis: unknown): string {
 
 /**
  * Où envoyer l'utilisateur qui vient de se connecter : changer son mot de passe temporaire d'abord, sinon la page
- * qu'il demandait, sinon sa page d'arrivée selon ses rôles (menu.ts).
+ * qu'il demandait si ses rôles la lui ouvrent, sinon sa page d'arrivée (menu.ts). Quand on change de compte, la page du
+ * compte précédent ne donne donc plus « Accès refusé ».
  */
 export function destinationApresConnexion(depuis: unknown, utilisateur: { roles: readonly Role[]; doitChangerMotDePasse: boolean }): string {
   if (utilisateur.doitChangerMotDePasse) return '/mot-de-passe';
   const demandee = cheminDeRetour(depuis);
-  return demandee !== '/' ? demandee : pageAccueilPour(utilisateur.roles);
+  const ouverte = demandee !== '/' && peutOuvrir(demandee.split(/[?#]/)[0]!, utilisateur.roles);
+  return ouverte ? demandee : pageAccueilPour(utilisateur.roles);
 }

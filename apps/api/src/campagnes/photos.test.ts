@@ -56,6 +56,7 @@ describe('POST /campaigns/:id/photos', () => {
 
     const detail = await request(app).get(`/api/v1/campaigns/${id}`).set('Cookie', cookie);
     expect(detail.body.avancement.photosRecues).toBe(1);
+    expect(detail.body.analyse).toEqual({ analysees: 0, enAttente: 1, erreurs: 0 });
   });
 
   it('une photo renvoyée reçoit le même accusé (200) et n’est pas enregistrée deux fois, même en parallèle', async () => {

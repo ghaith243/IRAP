@@ -10,6 +10,7 @@ import {
   type PointVitesse,
   type RouteTracee,
 } from '../geo/rattachement';
+import { refairePropositions } from '../ia/analyse';
 import { Campaign, Photo, Segment } from '../models';
 
 /** Ce qu'il faut savoir d'une campagne pour la découper. */
@@ -131,6 +132,8 @@ export async function rattacherCampagne(itineraire: Itineraire, distanceMaxM: nu
   for (const [segment, vitesseMoyenneKmh] of vitessesParSegment(placees)) {
     await Segment.updateOne({ _id: segment }, { $set: { vitesseMoyenneKmh } });
   }
+  // Une photo qui change de segment emporte ce que l'IA en a dit.
+  await refairePropositions(campagne);
   return {
     segments,
     photos: photos.length,
@@ -147,4 +150,11 @@ export async function lireCouverture(campagne: Types.ObjectId) {
     Photo.countDocuments({ campagne, horsItineraire: true }),
   ]);
   return { segments, avecPhoto: avecPhoto.length, horsItineraire };
+}
+
+/** Où en est l'analyse des photos par l'IA. Les photos hors itinéraire ne sont pas analysées. */
+export async function lireAnalyse(campagne: Types.ObjectId) {
+  const compter = (statutIA: 'analysee' | 'en_attente' | 'erreur') => Photo.countDocuments({ campagne, segment: { $ne: null }, statutIA });
+  const [analysees, enAttente, erreurs] = await Promise.all([compter('analysee'), compter('en_attente'), compter('erreur')]);
+  return { analysees, enAttente, erreurs };
 }

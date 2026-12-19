@@ -141,6 +141,7 @@ describe('GET /campaigns/:id', () => {
       },
       avancement: { photosRecues: 0, photosAttendues: 101 },
       couverture: { segments: 0, avecPhoto: 0, horsItineraire: 0 }, // créée directement en base, sans passer par l'API
+      analyse: { analysees: 0, enAttente: 0, erreurs: 0 },
       transitionsPossibles: ['en_cours'],
       precisionMaxM: 20,
     });

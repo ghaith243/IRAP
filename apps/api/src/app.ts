@@ -17,9 +17,11 @@ export interface Dependances {
   verifierIA: () => Promise<Etat>;
   /** Dossier des photos reçues (PHOTOS_DIR par défaut ; un dossier temporaire dans les tests). */
   photosDir?: string;
+  /** Appelé après chaque photo enregistrée : réveille l'analyse par l'IA (US-205). */
+  surPhotoRecue?: () => void;
 }
 
-async function verifierIA(): Promise<Etat> {
+export async function verifierIA(): Promise<Etat> {
   try {
     const reponse = await fetch(`${config.iaUrl}/health`, { signal: AbortSignal.timeout(2000) });
     return reponse.ok ? 'ok' : 'indisponible';
@@ -75,7 +77,7 @@ export function createApp(auth: ConfigAuth, deps: Dependances = { verifierIA }) 
   // Campagnes : le collecteur voit les siennes (US-106), les autres rôles les voient toutes (US-105, US-111).
   // Le rôle de chaque écriture est exigé route par route dans campagnes/routes.ts.
   const photosDir = deps.photosDir ?? config.photosDir;
-  api.use('/campaigns', exigerBase, exigerConnexion(auth), routesCampagnes(photosDir));
+  api.use('/campaigns', exigerBase, exigerConnexion(auth), routesCampagnes(photosDir, deps.surPhotoRecue));
 
   // Images des photos (US-111) : pour ceux qui parcourent la route.
   api.use('/photos', exigerBase, exigerConnexion(auth), exigerRole('valideur', 'consultant'), routesPhotos(photosDir));

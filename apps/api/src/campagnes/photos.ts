@@ -71,7 +71,7 @@ async function ecrire(chemin: string, contenu: Buffer): Promise<void> {
   }
 }
 
-export function recevoirPhoto(photosDir: string): RequestHandler {
+export function recevoirPhoto(photosDir: string, surPhotoRecue?: () => void): RequestHandler {
   return async (req, res, next) => {
     try {
       const campagne = String(req.params.id).toLowerCase();
@@ -130,6 +130,7 @@ export function recevoirPhoto(photosDir: string): RequestHandler {
           console.error(`[photos] vitesse non recalculée pour ${clientId} :`, e),
         );
         res.status(201).json(accuse(creee));
+        surPhotoRecue?.();
       } catch (erreur) {
         // Deux envois simultanés de la même photo : l'index unique n'en garde qu'un, l'autre reçoit le même accusé.
         const autre = await Photo.findOne({ clientId }).lean();

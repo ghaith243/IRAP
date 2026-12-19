@@ -36,6 +36,15 @@ describe('destinationApresConnexion', () => {
     expect(destinationApresConnexion({ pathname: '/admin/comptes', search: '?actif=true' }, admin)).toBe('/admin/comptes?actif=true');
   });
 
+  it('ignore la page demandée si ce compte n’a pas le droit de l’ouvrir (changement de compte)', () => {
+    const valideur = { roles: ['valideur' as const], doitChangerMotDePasse: false };
+    expect(destinationApresConnexion({ pathname: '/admin/campagnes/abc' }, valideur)).toBe('/photos');
+    expect(destinationApresConnexion({ pathname: '/admin/campagnes/abc' }, collecteur)).toBe('/collecte');
+    expect(destinationApresConnexion({ pathname: '/photos/abc', search: '?x=1' }, valideur)).toBe('/photos/abc?x=1');
+    expect(destinationApresConnexion({ pathname: '/photos/abc' }, admin)).toBe('/admin/comptes');
+    expect(destinationApresConnexion({ pathname: '/page-inconnue' }, admin)).toBe('/admin/comptes');
+  });
+
   it('sans page demandée : collecteur → /collecte (même administrateur), administrateur seul → /admin/comptes, valideur → /photos', () => {
     expect(destinationApresConnexion(undefined, collecteur)).toBe('/collecte');
     expect(destinationApresConnexion(undefined, { roles: ['collecteur', 'administrateur'], doitChangerMotDePasse: false })).toBe('/collecte');

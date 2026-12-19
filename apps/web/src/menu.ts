@@ -54,6 +54,17 @@ export function peutAcceder(element: ElementMenu, roles: readonly Role[] | null)
   return element.roles === undefined || element.roles.some((r) => roles.includes(r));
 }
 
+/**
+ * Vrai si cet utilisateur a le droit d'ouvrir cette adresse. /photos/abc suit la règle de /photos (l'écran le plus précis
+ * du tableau) ; une adresse inconnue est refusée.
+ */
+export function peutOuvrir(pathname: string, roles: readonly Role[] | null): boolean {
+  const element = ELEMENTS_MENU.filter((e) => e.chemin === pathname || (!e.exact && pathname.startsWith(`${e.chemin}/`))).sort(
+    (a, b) => b.chemin.length - a.chemin.length,
+  )[0];
+  return element !== undefined && peutAcceder(element, roles);
+}
+
 /** Les entrées du menu pour cet utilisateur (ou pour un visiteur, avec null). */
 export function elementsVisibles(roles: readonly Role[] | null): ElementMenu[] {
   return ELEMENTS_MENU.filter((e) => !e.horsMenu && peutAcceder(e, roles));

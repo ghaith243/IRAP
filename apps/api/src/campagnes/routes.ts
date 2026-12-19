@@ -29,7 +29,7 @@ import { trancher } from '../geo/pk';
 import { Campaign, Photo, Route, Segment, User } from '../models';
 import { exigerSaCampagne, lireFormulaire, recevoirPhoto } from './photos';
 import { lirePrecisionMaxM } from './reglages';
-import { lireCouverture, redecouper } from './segments';
+import { lireAnalyse, lireCouverture, redecouper } from './segments';
 import { validerCampagne, type Champs, type DonneesCampagne } from './validation';
 
 /**
@@ -171,7 +171,7 @@ async function fixerEtendue(
 const FILTRES_LISTE = ['statut', 'route', 'collecteur', 'vue'] as const;
 
 /** À monter derrière exigerConnexion : la lecture est filtrée selon le rôle, chaque écriture exige son propre rôle. */
-export function routesCampagnes(photosDir: string): Router {
+export function routesCampagnes(photosDir: string, surPhotoRecue?: () => void): Router {
   const routeur = Router();
   const admin = exigerRole('administrateur');
 
@@ -265,6 +265,7 @@ export function routesCampagnes(photosDir: string): Router {
         },
         avancement: { photosRecues: photos.get(String(c._id)) ?? 0, photosAttendues: attendues(c) },
         couverture: await lireCouverture(c._id),
+        analyse: await lireAnalyse(c._id),
         transitionsPossibles: transitionsPossibles(c.statut, {
           roles: req.utilisateur!.roles,
           estSonCollecteur: c.collecteur !== null && String(c.collecteur._id) === req.utilisateur!.id,
@@ -397,7 +398,7 @@ export function routesCampagnes(photosDir: string): Router {
     }
   });
 
-  routeur.post('/:id/photos', exigerRole('collecteur'), exigerSaCampagne, lireFormulaire, recevoirPhoto(photosDir));
+  routeur.post('/:id/photos', exigerRole('collecteur'), exigerSaCampagne, lireFormulaire, recevoirPhoto(photosDir, surPhotoRecue));
 
   routeur.delete('/:id', admin, async (req, res, next) => {
     try {

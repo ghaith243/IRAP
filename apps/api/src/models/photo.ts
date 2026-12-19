@@ -1,4 +1,4 @@
-import { CODES_ATTRIBUTS, STATUTS_IA } from '@irap/shared';
+import { CODES_ATTRIBUTS, STATUTS_IA, estValeurAutorisee } from '@irap/shared';
 import { Schema, model, type InferSchemaType } from 'mongoose';
 import { pointSchema } from './geojson';
 
@@ -19,6 +19,33 @@ const photoSchema = new Schema(
     pk: { type: Number, default: null },
     horsItineraire: { type: Boolean, default: false },
     statutIA: { type: String, enum: [...STATUTS_IA], default: 'en_attente' },
+    // Ce que l'IA a proposé pour cette photo (US-205). Le segment garde la synthèse de ses photos.
+    predictions: {
+      type: [
+        new Schema(
+          {
+            nom: { type: String, enum: [...CODES_ATTRIBUTS], required: true },
+            valeur: {
+              type: String,
+              required: true,
+              validate: {
+                validator(this: { nom?: string }, v: string) {
+                  return estValeurAutorisee(this.nom ?? '', v);
+                },
+                message: 'Valeur hors liste pour cet attribut',
+              },
+            },
+            confiance: { type: Number, required: true, min: 0, max: 1 },
+          },
+          { _id: false },
+        ),
+      ],
+      default: undefined,
+    },
+    versionModele: { type: String, default: null },
+    analyseLe: { type: Date, default: null },
+    essaisIA: { type: Number, default: 0 },
+    erreurIA: { type: String, default: null },
     // Annotation manuelle pour le jeu d'entraînement (F2.10).
     annotation: {
       type: [
@@ -35,6 +62,7 @@ const photoSchema = new Schema(
 
 photoSchema.index({ campagne: 1, segment: 1 });
 photoSchema.index({ campagne: 1, prisLe: 1 });
+photoSchema.index({ statutIA: 1, essaisIA: 1, prisLe: 1 });
 photoSchema.index({ position: '2dsphere' });
 
 export type PhotoDoc = InferSchemaType<typeof photoSchema>;

@@ -51,7 +51,7 @@ export function FicheCampagne() {
   }
   if (!detail) return <p className="discret">Chargement…</p>;
 
-  const { campagne, route, avancement, couverture, transitionsPossibles } = detail;
+  const { campagne, route, avancement, couverture, analyse, transitionsPossibles } = detail;
   const preparee = campagne.statut === 'preparee';
   const rouvrable = campagne.statut === 'terminee' && transitionsPossibles.includes('en_cours');
 
@@ -128,6 +128,12 @@ export function FicheCampagne() {
         <dd data-testid="couverture">
           {couverture.avecPhoto} avec photo sur {couverture.segments}
           {couverture.horsItineraire > 0 && ` · ${couverture.horsItineraire} photo${couverture.horsItineraire > 1 ? 's' : ''} hors itinéraire`}
+        </dd>
+        <dt>Analyse par l’IA</dt>
+        <dd data-testid="analyse">
+          {analyse.analysees} photo{analyse.analysees > 1 ? 's' : ''} analysée{analyse.analysees > 1 ? 's' : ''}
+          {analyse.enAttente > 0 && ` · ${analyse.enAttente} en attente`}
+          {analyse.erreurs > 0 && <span className="envoi-echec"> · {analyse.erreurs} en erreur</span>}
         </dd>
       </dl>
 

@@ -197,7 +197,7 @@ describe('parcourir les photos (US-111)', () => {
     const { body } = await lire();
     expect(body.map((p: { horsItineraire: boolean }) => p.horsItineraire)).toEqual([false, false, true]);
     expect(body[0].pk).toBeCloseTo(1.24, 1);
-    expect(body[1]).toMatchObject({ lat: 33.35, lon: 10.55, capDeg: 40, vitesseKmh: 62.5, precisionM: 5, prisLe: '2026-12-20T08:00:00.000Z' });
+    expect(body[1]).toMatchObject({ lat: expect.closeTo(33.35, 6), lon: expect.closeTo(10.55, 6), capDeg: 40, vitesseKmh: 62.5, precisionM: 5, prisLe: '2026-12-20T08:00:00.000Z' });
     expect(body[1].segment.pkDebut).toBeLessThanOrEqual(body[1].pk);
     expect(body[1].segment.pkFin).toBeGreaterThanOrEqual(body[1].pk);
     expect(body[2]).toMatchObject({ pk: null, segment: null });

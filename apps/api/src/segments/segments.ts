@@ -1,0 +1,96 @@
+/** Lecture des segments à contrôler et enregistrement de la décision du valideur (US-206). */
+import {
+  completerAttributs,
+  origineDecision,
+  type AttributSegment,
+  type CorpsDecision,
+  type ResumeSegment,
+  type SegmentDetail,
+  type Sens,
+} from '@irap/shared';
+import type { Types } from 'mongoose';
+import { Photo, Segment } from '../models';
+
+/** Les segments de la campagne qui ont au moins une photo, dans l'ordre du parcours. */
+export async function listerSegments(campagne: Types.ObjectId, sens: Sens): Promise<ResumeSegment[]> {
+  const photos = await Photo.find({ campagne, segment: { $ne: null } }).sort({ prisLe: 1 }).select('segment').lean();
+  const parSegment = new Map<string, string[]>();
+  for (const p of photos) {
+    const cle = String(p.segment);
+    parSegment.set(cle, [...(parSegment.get(cle) ?? []), String(p._id)]);
+  }
+  const segments = await Segment.find({ _id: { $in: [...parSegment.keys()] } })
+    .sort({ numero: sens === 'aller' ? 1 : -1 })
+    .select('numero pkDebut pkFin statut')
+    .lean();
+  return segments.map((s) => ({
+    id: String(s._id),
+    numero: s.numero,
+    pkDebut: s.pkDebut,
+    pkFin: s.pkFin,
+    statut: s.statut,
+    photos: parSegment.get(String(s._id)) ?? [],
+  }));
+}
+
+export async function lireSegment(id: unknown): Promise<SegmentDetail | null> {
+  const s = await Segment.findById(id).populate('controlePar', 'nom').lean();
+  if (!s) return null;
+  const photos = await Photo.find({ campagne: s.campagne, segment: s._id }).sort({ prisLe: 1 }).select('pk prisLe capDeg vitesseKmh').lean();
+  // Mongoose type mal les documents peuplés : un seul endroit pour le dire.
+  const auteur = s.controlePar as unknown as { nom: string } | null | undefined;
+  return {
+    id: String(s._id),
+    campagne: String(s.campagne),
+    numero: s.numero,
+    pkDebut: s.pkDebut,
+    pkFin: s.pkFin,
+    vitesseMoyenneKmh: s.vitesseMoyenneKmh ?? null,
+    statut: s.statut,
+    attributs: completerAttributs(s.attributs as AttributSegment[]),
+    photos: photos.map((p) => ({
+      id: String(p._id),
+      pk: p.pk ?? null,
+      prisLe: p.prisLe.toISOString(),
+      capDeg: p.capDeg ?? null,
+      vitesseKmh: p.vitesseKmh ?? null,
+    })),
+    controle: s.controleLe ? { par: auteur?.nom ?? '(compte supprimé)', le: s.controleLe.toISOString() } : null,
+    version: s.updatedAt.toISOString(),
+  };
+}
+
+/**
+ * Enregistre la décision. Renvoie false si le segment a changé depuis que le valideur l'a ouvert (un autre valideur, ou une
+ * nouvelle proposition de l'IA) : il ne doit pas confirmer une valeur qu'il n'a pas vue.
+ *
+ * Validé : les 8 valeurs finales, avec leur origine, l'auteur et la date. Rejeté : aucune valeur finale, le segment reste
+ * incomplet. Dans les deux cas, la valeur et la confiance de l'IA sont gardées.
+ */
+export async function enregistrerDecision(id: Types.ObjectId, decision: CorpsDecision, auteur: Types.ObjectId): Promise<boolean> {
+  const version = new Date(decision.version);
+  const s = await Segment.findOne({ _id: id, updatedAt: version }).select('attributs').lean();
+  if (!s) return false;
+  const le = new Date();
+  const attributs = completerAttributs(s.attributs as AttributSegment[]).map(({ nom, valeurIA, confiance }) => {
+    if (decision.decision === 'rejeter') {
+      return { nom, valeurIA, confiance, valeurFinale: null, origine: valeurIA === null ? null : 'ia', validePar: null, valideLe: null };
+    }
+    const valeurFinale = decision.attributs[nom];
+    return { nom, valeurIA, confiance, valeurFinale, origine: origineDecision(valeurIA, valeurFinale), validePar: auteur, valideLe: le };
+  });
+  // Le même filtre à l'écriture : deux décisions en même temps, une seule passe.
+  const r = await Segment.updateOne(
+    { _id: id, updatedAt: version },
+    {
+      $set: {
+        attributs,
+        statut: decision.decision === 'valider' ? 'valide' : 'rejete',
+        controlePar: auteur,
+        controleLe: le,
+        dureeControleS: decision.dureeS ?? null,
+      },
+    },
+  );
+  return r.matchedCount === 1;
+}

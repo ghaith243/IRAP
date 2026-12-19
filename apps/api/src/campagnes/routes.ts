@@ -1,7 +1,7 @@
 /**
  * Campagnes (US-105, US-106) : GET /campaigns, GET /campaigns/:id, POST /campaigns, PATCH /campaigns/:id,
  * PATCH /campaigns/:id/statut, DELETE /campaigns/:id, POST /campaigns/:id/photos (US-109, voir photos.ts)
- * et GET /campaigns/:id/photos (US-111).
+ * GET /campaigns/:id/photos (US-111) et GET /campaigns/:id/segments (US-206).
  */
 import {
   STATUTS_CAMPAGNE,
@@ -17,6 +17,7 @@ import {
   type ClasseRoute,
   type PhotoCampagne,
   type ReponseCampagne,
+  type SegmentsCampagne,
   type Sens,
   type StatutCampagne,
   type Troncon,
@@ -28,7 +29,8 @@ import { repondreErreur } from '../erreurs';
 import { trancher } from '../geo/pk';
 import { Campaign, Photo, Route, Segment, User } from '../models';
 import { exigerSaCampagne, lireFormulaire, recevoirPhoto } from './photos';
-import { lirePrecisionMaxM } from './reglages';
+import { listerSegments } from '../segments/segments';
+import { lirePrecisionMaxM, lireSeuilConfiance } from './reglages';
 import { lireAnalyse, lireCouverture, redecouper } from './segments';
 import { validerCampagne, type Champs, type DonneesCampagne } from './validation';
 
@@ -41,7 +43,7 @@ import { validerCampagne, type Champs, type DonneesCampagne } from './validation
  *   `?vue=gestion` demande la liste de gestion à un administrateur, même s'il est aussi collecteur.
  *   `?vue=consultation` : toutes les campagnes déjà commencées, pour le valideur et le consultant (US-111). C'est aussi
  *   ce que reçoit par défaut un compte qui n'est ni administrateur ni collecteur.
- * - Photos d'une campagne : valideur et consultant.
+ * - Photos d'une campagne : valideur et consultant. Segments à contrôler : valideur.
  * - Création, modification, suppression : administrateur.
  * - Changement de statut : voir TRANSITIONS_STATUT (packages/shared) : le collecteur sur ses campagnes, l'administrateur
  *   pour rouvrir une collecte terminée.
@@ -393,6 +395,21 @@ export function routesCampagnes(photosDir: string, surPhotoRecue?: () => void): 
         prisLe: p.prisLe.toISOString(),
       }));
       res.json(trierPhotos(liste, campagne.sens));
+    } catch (erreur) {
+      next(erreur);
+    }
+  });
+
+  routeur.get('/:id/segments', exigerRole('valideur'), async (req, res, next) => {
+    try {
+      if (!mongoose.isValidObjectId(req.params.id)) return introuvable(res);
+      const campagne = await Campaign.findById(req.params.id).select('sens').lean();
+      if (!campagne) return introuvable(res);
+      const reponse: SegmentsCampagne = {
+        seuilConfiance: await lireSeuilConfiance(),
+        segments: await listerSegments(campagne._id, campagne.sens),
+      };
+      res.json(reponse);
     } catch (erreur) {
       next(erreur);
     }

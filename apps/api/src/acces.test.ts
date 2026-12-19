@@ -11,13 +11,13 @@
  *
  * Chaque story qui ajoute une route ajoute sa ligne ici (voir CONTRIBUTING.md).
  */
-import { longueurTraceKm, type Role } from '@irap/shared';
+import { ATTRIBUTS, CODES_ATTRIBUTS, longueurTraceKm, type Role } from '@irap/shared';
 import mongoose from 'mongoose';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { Campaign, Photo, Route } from './models';
+import { Campaign, Photo, Route, Segment } from './models';
 import { DELAI_DEMARRAGE_MS, arreterBaseDeTest, demarrerBaseDeTest, viderBase } from './test/base-memoire';
 import { JPEG, MOT_DE_PASSE, PHOTOS_DIR_TEST, TOUS_LES_ROLES, connecterAvec, creerCompte, metadonneesPhoto, nouvelleApp, ouvrirSession } from './test/aides';
 import { listerRoutes } from './test/liste-routes';
@@ -38,6 +38,9 @@ interface Contexte {
   idCampagneEnCours: string;
   /** Une photo de cette campagne, avec son fichier. */
   idPhoto: string;
+  /** Un segment de cette campagne, et sa version. */
+  idSegment: string;
+  versionSegment: string;
   /** Un compte collecteur actif, pour créer une campagne. */
   idCollecteur: string;
 }
@@ -123,6 +126,20 @@ const ACCES: LigneAcces[] = [
   },
   { methode: 'GET', chemin: '/campaigns/:id/photos', acces: ['valideur', 'consultant'], appel: (c) => `/campaigns/${c.idCampagneEnCours}/photos` },
   { methode: 'GET', chemin: '/photos/:id/file', acces: ['valideur', 'consultant'], appel: (c) => `/photos/${c.idPhoto}/file` },
+  // Validation des segments (US-206).
+  { methode: 'GET', chemin: '/campaigns/:id/segments', acces: ['valideur'], appel: (c) => `/campaigns/${c.idCampagneEnCours}/segments` },
+  { methode: 'GET', chemin: '/segments/:id', acces: ['valideur', 'consultant'], appel: (c) => `/segments/${c.idSegment}` },
+  {
+    methode: 'PUT',
+    chemin: '/segments/:id/attributes',
+    acces: ['valideur'],
+    appel: (c) => `/segments/${c.idSegment}/attributes`,
+    corps: (c) => ({
+      decision: 'valider',
+      version: c.versionSegment,
+      attributs: Object.fromEntries(CODES_ATTRIBUTS.map((nom) => [nom, ATTRIBUTS[nom].valeurs[0]])),
+    }),
+  },
   { methode: 'DELETE', chemin: '/campaigns/:id', acces: ADMIN, appel: (c) => `/campaigns/${c.idCampagne}`, succes: 204 },
   { methode: 'GET', chemin: '/users', acces: ADMIN },
   {
@@ -193,10 +210,13 @@ describe.each(ACCES)('$methode $chemin', (ligne) => {
       position: { type: 'Point', coordinates: [10.5, 33.3] },
       prisLe: new Date('2026-11-23'),
     });
+    const segment = await Segment.create({ campagne: enCours._id, numero: 0, pkDebut: 0, pkFin: 0.1, geometrie: TRACE });
     mkdirSync(path.join(PHOTOS_DIR_TEST, 'acces'), { recursive: true });
     writeFileSync(path.join(PHOTOS_DIR_TEST, 'acces', 'photo.jpg'), JPEG);
     return {
       idPhoto: String(photo._id),
+      idSegment: String(segment._id),
+      versionSegment: segment.updatedAt.toISOString(),
       idCampagneEnCours: String(enCours._id),
       idCompte: String(cible._id),
       idRoute: String(route._id),
@@ -285,6 +305,8 @@ describe('les rôles se cumulent, mais l’administrateur n’a pas les droits d
       idCampagneStatut: String(new mongoose.Types.ObjectId()),
       idCampagneEnCours: String(new mongoose.Types.ObjectId()),
       idPhoto: String(new mongoose.Types.ObjectId()),
+      idSegment: String(new mongoose.Types.ObjectId()),
+      versionSegment: new Date().toISOString(),
       idCollecteur: String(new mongoose.Types.ObjectId()),
     };
     for (const l of reservees) expect((await appeler(app, l, c, cookie)).status, cle(l.methode, l.chemin)).toBe(403);

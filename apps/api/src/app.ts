@@ -7,6 +7,7 @@ import { config } from './config';
 import { baseConnectee } from './db';
 import { repondreErreur } from './erreurs';
 import { routesPhotos } from './photos/routes';
+import { routesSegments } from './segments/routes';
 import { routesUtilisateurs } from './utilisateurs/routes';
 import { routesVoies } from './voies/routes';
 
@@ -81,6 +82,9 @@ export function createApp(auth: ConfigAuth, deps: Dependances = { verifierIA }) 
 
   // Images des photos (US-111) : pour ceux qui parcourent la route.
   api.use('/photos', exigerBase, exigerConnexion(auth), exigerRole('valideur', 'consultant'), routesPhotos(photosDir));
+
+  // Segments (US-206) : le valideur décide, le consultant lit (voir segments/routes.ts).
+  api.use('/segments', exigerBase, exigerConnexion(auth), routesSegments());
 
   app.use('/api/v1', api);
 

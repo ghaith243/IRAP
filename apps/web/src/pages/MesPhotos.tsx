@@ -2,7 +2,7 @@
 import type { CampagneDetail } from '@irap/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { appelApi } from '../api';
+import { ErreurApi, appelApi } from '../api';
 import { nombre, taille } from '../collecte/format';
 import { AlerteSession, BoutonReessayer, TexteEnvoi } from '../collecte/EtatEnvoi';
 import { useCompteurs, useEnvoi, useEspace } from '../collecte/hooks';
@@ -31,6 +31,8 @@ export function MesPhotos() {
   const [photos, setPhotos] = useState<PhotoStockee[] | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [nomRoute, setNomRoute] = useState<string | null>(null);
+  /** Téléphone partagé : on ne montre pas les photos d'un autre collecteur (l'API répond 404). Hors connexion, on les montre. */
+  const [acces, setAcces] = useState<'attente' | 'permis' | 'refuse'>('attente');
   const [choisie, setChoisie] = useState<string | null>(null);
   const { version, sessionExpiree } = useEnvoi();
   const compteurs = useCompteurs(id, version);
@@ -53,14 +55,35 @@ export function MesPhotos() {
     let actif = true;
     // Le nom de la route est un confort : hors connexion, les photos s'affichent quand même.
     appelApi<CampagneDetail>(`/campaigns/${id}`)
-      .then((d) => actif && setNomRoute(d.route.nom))
-      .catch(() => undefined);
+      .then((d) => {
+        if (!actif) return;
+        setNomRoute(d.route.nom);
+        setAcces('permis');
+      })
+      .catch((e: unknown) => actif && setAcces(e instanceof ErreurApi && e.statut === 404 ? 'refuse' : 'permis'));
     return () => {
       actif = false;
     };
   }, [id]);
 
   const fiche = photos?.find((p) => p.clientId === choisie) ?? null;
+
+  if (acces !== 'permis') {
+    return (
+      <section>
+        <p>
+          <Link to="/collecte">← Mes campagnes</Link>
+        </p>
+        {acces === 'attente' ? (
+          <p className="discret">Chargement…</p>
+        ) : (
+          <p className="alerte" role="alert">
+            Cette campagne n'est pas à vous : ses photos ne sont visibles que par son collecteur.
+          </p>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section>

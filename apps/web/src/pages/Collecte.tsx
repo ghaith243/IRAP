@@ -2,7 +2,7 @@
 import type { CampagneDetail, CampagneResume } from '@irap/shared';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { appelApi } from '../api';
+import { ErreurApi, appelApi } from '../api';
 import { LIBELLE_STATUT } from '../campagnes/libelles';
 import { AlerteSession, BoutonReessayer, TexteEnvoi } from '../collecte/EtatEnvoi';
 import { nombre } from '../collecte/format';
@@ -13,15 +13,33 @@ import { stockagePhotos } from '../collecte/stockage';
 function CampagneTerminee({ id, version }: { id: string; version: number }) {
   const compteurs = useCompteurs(id, version);
   const [detail, setDetail] = useState<CampagneDetail | null>(null);
+  /** Téléphone partagé : ces photos sont celles d'un autre collecteur (l'API répond 404). */
+  const [autreCompte, setAutreCompte] = useState(false);
   useEffect(() => {
     let actif = true;
     appelApi<CampagneDetail>(`/campaigns/${id}`)
       .then((d) => actif && setDetail(d))
-      .catch(() => undefined);
+      .catch((e: unknown) => actif && setAutreCompte(e instanceof ErreurApi && e.statut === 404));
     return () => {
       actif = false;
     };
   }, [id]);
+
+  if (autreCompte) {
+    const aEnvoyer = compteurs ? compteurs.aEnvoyer + compteurs.echec : 0;
+    // Rien à montrer, sauf s'il reste des photos à envoyer : son collecteur doit se reconnecter ici.
+    if (aEnvoyer === 0) return null;
+    return (
+      <li>
+        <div>
+          <strong>Campagne d'un autre collecteur</strong>
+          <div className="discret">
+            {aEnvoyer} photo{aEnvoyer > 1 ? 's' : ''} pas encore envoyée{aEnvoyer > 1 ? 's' : ''} : son collecteur doit se connecter sur ce téléphone, puis appuyer sur « Réessayer ».
+          </div>
+        </div>
+      </li>
+    );
+  }
 
   return (
     <li>

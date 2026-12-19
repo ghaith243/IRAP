@@ -94,3 +94,17 @@ Un administrateur qui a aussi le rôle collecteur a les deux séries : les trans
 - Pas de suppression : on désactive, car les campagnes gardent leur collecteur.
 - Garde-fous (409) : un administrateur ne peut ni se désactiver, ni retirer son propre rôle administrateur ; le dernier administrateur actif ne peut être ni désactivé ni rétrogradé.
 - `versionJeton` : entier porté par le compte et par le jeton de session. Il augmente à chaque changement ou réinitialisation de mot de passe, à chaque changement de rôles et à chaque désactivation ; un jeton d'une autre version est refusé (401). Quand on change son propre mot de passe, la session en cours reçoit un jeton neuf et reste ouverte, les autres tombent.
+
+## Photos et données : toutes les portes (QL-501)
+
+Une photo peut montrer des personnes et des plaques. Elle n'est accessible qu'à un compte connecté qui a le bon rôle.
+
+| Porte | Protection |
+| --- | --- |
+| API | `exigerConnexion` puis `exigerRole` sur chaque route, vérifiés par `acces.test.ts` (anonyme, mauvais rôle, bon rôle) |
+| Cache du navigateur | L'API répond `no-store`. Les images sont en `no-cache` (`apps/api/src/fichiers.ts`) : le navigateur redemande à l'API à chaque affichage, donc une image déjà vue ne s'ouvre plus après la déconnexion |
+| Serveur de développement | Vite ne sert que `apps/web`, `packages/shared` et `node_modules` (`server.fs.allow`) : jamais `data/` |
+| Docker | MongoDB, le service IA et l'API ne sont joignables que depuis le PC (`127.0.0.1`) ; les autres appareils passent par le web |
+| Téléphone partagé | Les photos gardées sur un téléphone ne sont montrées qu'à leur collecteur. Hors connexion, l'application ne peut pas le vérifier et les montre |
+
+Pour la mise en ligne : HTTPS et `COOKIE_SECURE=true`, un `JWT_SECRET` neuf, un mot de passe sur MongoDB.

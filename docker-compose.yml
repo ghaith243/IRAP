@@ -7,7 +7,9 @@ services:
   mongo:
     image: mongo:7
     ports:
-      - "27017:27017"
+      # 127.0.0.1 : joignable depuis ce PC seulement. MongoDB n'a pas de mot de passe, il ne doit pas être visible sur le Wi-Fi.
+      # MONGO_PORT (.env) : un autre port si un MongoDB est déjà installé sur ce PC ; MONGO_URL doit donner le même.
+      - "127.0.0.1:${MONGO_PORT:-27017}:27017"
     volumes:
       - mongo-data:/data/db
     healthcheck:
@@ -19,7 +21,7 @@ services:
   ia:
     build: ./services/ia
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
 
   api:
     build:
@@ -37,7 +39,8 @@ services:
       JWT_DUREE: ${JWT_DUREE:-12h}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
     ports:
-      - "3000:3000"
+      # Les autres appareils passent par le web (8080), qui transmet les appels à l'API.
+      - "127.0.0.1:3000:3000"
     volumes:
       - photos:/data/photos
     depends_on:

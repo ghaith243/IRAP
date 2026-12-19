@@ -5,6 +5,7 @@ import mongoose from 'mongoose';
 import path from 'node:path';
 import { exigerRole } from '../auth/middleware';
 import { repondreErreur } from '../erreurs';
+import { envoyerImage } from '../fichiers';
 import { ImageEntrainement } from '../models';
 import { lireAnnotation } from './corps';
 import { SOUS_DOSSIER, enregistrerAnnotation, exporterCsv, lireAvancement, prochaineImage, versImage } from './images';
@@ -56,13 +57,7 @@ export function routesAnnotation(photosDir: string): Router {
     try {
       const image = mongoose.isValidObjectId(req.params.id) ? await ImageEntrainement.findById(req.params.id).select('fichier').lean() : null;
       if (!image) return introuvable(res);
-      const options = { root: path.join(photosDir, SOUS_DOSSIER), headers: { 'Cache-Control': 'private, max-age=86400, immutable' }, cacheControl: false };
-      res.sendFile(image.fichier, options, (erreur?: Error & { status?: number }) => {
-        if (!erreur || res.headersSent) return;
-        res.removeHeader('Cache-Control');
-        if (erreur.status === 404) return repondreErreur(res, 404, 'introuvable', 'Le fichier de cette image est introuvable sur le serveur');
-        next(erreur);
-      });
+      envoyerImage(res, path.join(photosDir, SOUS_DOSSIER), image.fichier, next);
     } catch (erreur) {
       next(erreur);
     }

@@ -1,6 +1,7 @@
 /**
  * Campagnes (US-105, US-106) : GET /campaigns, GET /campaigns/:id, POST /campaigns, PATCH /campaigns/:id,
- * PATCH /campaigns/:id/statut, DELETE /campaigns/:id, et POST /campaigns/:id/photos (US-109, voir photos.ts).
+ * PATCH /campaigns/:id/statut, DELETE /campaigns/:id, POST /campaigns/:id/photos (US-109, voir photos.ts)
+ * et GET /campaigns/:id/photos (US-111).
  */
 import {
   STATUTS_CAMPAGNE,
@@ -8,11 +9,13 @@ import {
   etendueCampagne,
   photosAttendues,
   transitionsPossibles,
+  trierPhotos,
   verifierTroncons,
   type CampagneDetail,
   type CampagneGestion,
   type CampagneResume,
   type ClasseRoute,
+  type PhotoCampagne,
   type ReponseCampagne,
   type Sens,
   type StatutCampagne,
@@ -31,10 +34,14 @@ import { validerCampagne, type Champs, type DonneesCampagne } from './validation
 
 /**
  * Règle d'accès (docs/acces.md) : l'administrateur gère, le collecteur collecte.
- * - Lecture d'une campagne : l'administrateur les voit toutes, le collecteur seulement les siennes (404 sinon).
+ * - Lecture d'une campagne : l'administrateur, le valideur et le consultant les voient toutes ; un compte qui n'a que
+ *   le rôle collecteur, seulement les siennes (404 sinon).
  * - Liste : un administrateur SANS le rôle collecteur voit toutes les campagnes, avec leur avancement ; dès que le compte
  *   a le rôle collecteur, c'est par défaut la liste de l'écran de collecte (ses campagnes préparées ou en cours).
  *   `?vue=gestion` demande la liste de gestion à un administrateur, même s'il est aussi collecteur.
+ *   `?vue=consultation` : toutes les campagnes déjà commencées, pour le valideur et le consultant (US-111). C'est aussi
+ *   ce que reçoit par défaut un compte qui n'est ni administrateur ni collecteur.
+ * - Photos d'une campagne : valideur et consultant.
  * - Création, modification, suppression : administrateur.
  * - Changement de statut : voir TRANSITIONS_STATUT (packages/shared) : le collecteur sur ses campagnes, l'administrateur
  *   pour rouvrir une collecte terminée.
@@ -42,6 +49,9 @@ import { validerCampagne, type Champs, type DonneesCampagne } from './validation
 const siennes = (req: Request) => ({ collecteur: new mongoose.Types.ObjectId(req.utilisateur!.id) });
 const estAdmin = (req: Request) => req.utilisateur!.roles.includes('administrateur');
 const estCollecteur = (req: Request) => req.utilisateur!.roles.includes('collecteur');
+
+const parcourt = (req: Request) => req.utilisateur!.roles.some((r) => r === 'valideur' || r === 'consultant');
+const voitTout = (req: Request) => estAdmin(req) || parcourt(req);
 
 const introuvable = (res: Parameters<typeof repondreErreur>[0]) => repondreErreur(res, 404, 'introuvable', 'Campagne introuvable');
 const requeteInvalide = (res: Parameters<typeof repondreErreur>[0], champs: Champs) =>
@@ -160,7 +170,7 @@ async function fixerEtendue(
 
 const FILTRES_LISTE = ['statut', 'route', 'collecteur', 'vue'] as const;
 
-/** À monter derrière exigerConnexion et exigerRole('collecteur', 'administrateur') ; chaque écriture exige son propre rôle. */
+/** À monter derrière exigerConnexion : la lecture est filtrée selon le rôle, chaque écriture exige son propre rôle. */
 export function routesCampagnes(photosDir: string): Router {
   const routeur = Router();
   const admin = exigerRole('administrateur');
@@ -171,9 +181,16 @@ export function routesCampagnes(photosDir: string): Router {
       for (const cle of FILTRES_LISTE) {
         if (req.query[cle] !== undefined && typeof req.query[cle] !== 'string') return requeteInvalide(res, { [cle]: 'Une seule valeur est attendue' });
       }
-      if (vue !== undefined && vue !== 'gestion') return requeteInvalide(res, { vue: 'La seule vue possible est « gestion »' });
-      if (vue === 'gestion' && !estAdmin(req)) {
+      if (vue !== undefined && vue !== 'gestion' && vue !== 'consultation') return requeteInvalide(res, { vue: 'Une vue parmi : gestion, consultation' });
+      if ((vue === 'gestion' && !estAdmin(req)) || (vue === 'consultation' && !parcourt(req))) {
         return repondreErreur(res, 403, 'interdit', "Vous n'avez pas le droit d'effectuer cette action");
+      }
+
+      if (vue === 'consultation' || (vue === undefined && !estAdmin(req) && !estCollecteur(req))) {
+        const campagnes = (await chargerPourGestion({ statut: { $ne: 'preparee' } })).map(enCampagne);
+        const photos = await compterPhotos(campagnes.map((c) => c._id));
+        const liste: CampagneGestion[] = campagnes.map((c) => versGestion(c, photos.get(String(c._id)) ?? 0));
+        return res.json(liste);
       }
 
       if (vue === 'gestion' || (estAdmin(req) && !estCollecteur(req))) {
@@ -219,7 +236,7 @@ export function routesCampagnes(photosDir: string): Router {
   routeur.get('/:id', async (req, res, next) => {
     try {
       if (!mongoose.isValidObjectId(req.params.id)) return introuvable(res);
-      const [lue] = await chargerPourGestion({ _id: req.params.id, ...(estAdmin(req) ? {} : siennes(req)) });
+      const [lue] = await chargerPourGestion({ _id: req.params.id, ...(voitTout(req) ? {} : siennes(req)) });
       const c = lue ? enCampagne(lue) : null;
       if (!c || !c.route) return introuvable(res);
 
@@ -320,7 +337,7 @@ export function routesCampagnes(photosDir: string): Router {
     }
   });
 
-  routeur.patch('/:id/statut', async (req, res, next) => {
+  routeur.patch('/:id/statut', exigerRole('collecteur', 'administrateur'), async (req, res, next) => {
     try {
       const vers = (req.body as { statut?: unknown } | undefined)?.statut;
       if (typeof vers !== 'string' || !STATUTS_CAMPAGNE.includes(vers as StatutCampagne)) {
@@ -348,6 +365,33 @@ export function routesCampagnes(photosDir: string): Router {
       const modifiee = await Campaign.findOneAndUpdate({ _id: campagne._id, statut: campagne.statut }, { statut: vers }, { returnDocument: 'after' }).lean();
       if (!modifiee) return refuser();
       res.json({ id: String(modifiee._id), statut: modifiee.statut });
+    } catch (erreur) {
+      next(erreur);
+    }
+  });
+
+  routeur.get('/:id/photos', exigerRole('valideur', 'consultant'), async (req, res, next) => {
+    try {
+      if (!mongoose.isValidObjectId(req.params.id)) return introuvable(res);
+      const campagne = await Campaign.findById(req.params.id).select('sens').lean();
+      if (!campagne) return introuvable(res);
+      const photos = await Photo.find({ campagne: campagne._id })
+        .select('position pk segment horsItineraire precisionM capDeg vitesseKmh prisLe')
+        .populate<{ segment: { numero: number; pkDebut: number; pkFin: number } | null }>('segment', 'numero pkDebut pkFin')
+        .lean();
+      const liste: PhotoCampagne[] = photos.map((p) => ({
+        id: String(p._id),
+        lon: p.position.coordinates[0]!,
+        lat: p.position.coordinates[1]!,
+        pk: p.pk ?? null,
+        segment: p.segment ? { numero: p.segment.numero, pkDebut: p.segment.pkDebut, pkFin: p.segment.pkFin } : null,
+        horsItineraire: p.horsItineraire,
+        precisionM: p.precisionM ?? null,
+        capDeg: p.capDeg ?? null,
+        vitesseKmh: p.vitesseKmh ?? null,
+        prisLe: p.prisLe.toISOString(),
+      }));
+      res.json(trierPhotos(liste, campagne.sens));
     } catch (erreur) {
       next(erreur);
     }

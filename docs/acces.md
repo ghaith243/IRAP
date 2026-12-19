@@ -44,8 +44,8 @@ Cacher un lien du menu ne protège rien : l'API refuse (403) et la page aussi.
 | `GET /routes`, `GET /routes/:id` | tout utilisateur connecté (lecture) |
 | `POST /routes`, `PATCH /routes/:id`, `DELETE /routes/:id`, `PUT /routes/:id/troncons` | administrateur (écriture) |
 | `GET /users`, `POST /users`, `PATCH /users/:id` | administrateur |
-| `GET /campaigns` | collecteur ou administrateur (voir ci-dessous) |
-| `GET /campaigns/:id` | collecteur ou administrateur (voir ci-dessous) |
+| `GET /campaigns`, `GET /campaigns/:id` | tout utilisateur connecté, filtré selon le rôle (voir ci-dessous) |
+| `GET /campaigns/:id/photos`, `GET /photos/:id/file` | valideur ou consultant |
 | `POST /campaigns`, `PATCH /campaigns/:id`, `DELETE /campaigns/:id` | administrateur |
 | `POST /campaigns/:id/photos` | collecteur (ses campagnes `en_cours` ou `terminee`) |
 | `PATCH /campaigns/:id/statut` | collecteur (ses campagnes) ou administrateur, selon la transition (voir ci-dessous) |
@@ -57,17 +57,18 @@ Cacher un lien du menu ne protège rien : l'API refuse (403) et la page aussi.
 | `/admin/comptes` | administrateur |
 | `/admin/routes`, `/admin/routes/nouvelle`, `/admin/routes/:id` | administrateur |
 | `/collecte`, `/collecte/:id`, `/collecte/:id/photos` (« Mes photos ») | collecteur seulement |
+| `/photos`, `/photos/:id` (carte et visionneuse) | valideur ou consultant |
 | `/admin/campagnes`, `/admin/campagnes/nouvelle`, `/admin/campagnes/:id` | administrateur |
 | `/test-pwa` | public (page de test de la caméra et du GPS sur téléphone, TS-03) |
 
-Page d'arrivée après la connexion (`pageAccueilPour`, dans `menu.ts`) : tout compte qui a le rôle collecteur → `/collecte` (même s'il est aussi administrateur) ; administrateur sans ce rôle → `/admin/comptes` ; les autres → `/`. Si le mot de passe est temporaire, c'est `/mot-de-passe` d'abord. Une page demandée avant la connexion garde la priorité.
+Page d'arrivée après la connexion (`pageAccueilPour`, dans `menu.ts`) : tout compte qui a le rôle collecteur → `/collecte` (même s'il est aussi administrateur) ; administrateur sans ce rôle → `/admin/comptes` ; valideur ou consultant → `/photos` ; les autres → `/`. Si le mot de passe est temporaire, c'est `/mot-de-passe` d'abord. Une page demandée avant la connexion garde la priorité.
 
 ## Campagnes (US-105, US-106) : qui voit et change quoi
 
 L'administrateur **gère** les campagnes mais **ne collecte pas** : un administrateur sans le rôle `collecteur` n'a pas « Collecte » dans le menu et reçoit « Accès refusé » sur `/collecte`.
 
-- `GET /campaigns` : un collecteur reçoit **ses** campagnes `preparee` ou `en_cours` (la liste de l'écran de collecte) ; un administrateur sans le rôle collecteur reçoit **toutes** les campagnes, tous statuts, avec leur avancement (photos reçues / attendues) et les filtres `statut`, `route` et `collecteur`. Un compte qui cumule les deux rôles reçoit par défaut la liste de collecte ; `?vue=gestion` (administrateur seulement, 403 sinon) lui donne la liste de gestion : c'est ce que demande l'écran `/admin/campagnes`.
-- `GET /campaigns/:id` : un collecteur lit **les siennes** seulement (`404` sinon, pour ne pas révéler l'existence d'une campagne d'un autre) ; un administrateur les lit **toutes**. La réponse contient l'avancement et les `transitionsPossibles` de l'utilisateur connecté.
+- `GET /campaigns` : un collecteur reçoit **ses** campagnes `preparee` ou `en_cours` (la liste de l'écran de collecte) ; un administrateur sans le rôle collecteur reçoit **toutes** les campagnes, tous statuts, avec leur avancement (photos reçues / attendues) et les filtres `statut`, `route` et `collecteur`. Un compte qui cumule les deux rôles reçoit par défaut la liste de collecte ; `?vue=gestion` (administrateur seulement, 403 sinon) lui donne la liste de gestion : c'est ce que demande l'écran `/admin/campagnes`. Le valideur et le consultant reçoivent toutes les campagnes sauf les `preparee` (US-111) ; s'ils cumulent un autre rôle, ils les demandent avec `?vue=consultation`.
+- `GET /campaigns/:id` : un collecteur lit **les siennes** seulement (`404` sinon, pour ne pas révéler l'existence d'une campagne d'un autre) ; un administrateur, un valideur ou un consultant les lit **toutes**. La réponse contient l'avancement et les `transitionsPossibles` de l'utilisateur connecté.
 - `POST /campaigns`, `PATCH /campaigns/:id`, `DELETE /campaigns/:id` : administrateur. Le collecteur doit être un compte actif qui a le rôle collecteur (400 sinon). `pkDebut` et `pkFin` (facultatifs) limitent la campagne à une partie de la route ; sans eux, elle la couvre toute. Modification : tous les champs tant que la campagne est `preparee`, ensuite seulement `vehicule` (409). Suppression : seulement `preparee` et sans photo (409).
 - `PATCH /campaigns/:id/statut` : le tableau des transitions est dans `packages/shared` (`TRANSITIONS_STATUT`) et sert à l'API comme à l'écran. Une transition interdite renvoie `409` avec les transitions possibles dans `details.possibles`.
 

@@ -10,7 +10,9 @@ import { Collecte } from './pages/Collecte';
 import { CollecteCampagne } from './pages/CollecteCampagne';
 import { Connexion } from './pages/Connexion';
 import { MesPhotos } from './pages/MesPhotos';
+import { CampagnesPhotos } from './pages/CampagnesPhotos';
 import { TestPwa } from './pages/TestPwa';
+import { Visionneuse } from './pages/Visionneuse';
 import { Campagnes } from './pages/admin/Campagnes';
 import { Comptes } from './pages/admin/Comptes';
 import { FicheCampagne } from './pages/admin/FicheCampagne';
@@ -102,6 +104,10 @@ export function App() {
               <Route path="/admin/campagnes" element={<Campagnes />} />
               <Route path="/admin/campagnes/nouvelle" element={<NouvelleCampagne />} />
               <Route path="/admin/campagnes/:id" element={<FicheCampagne />} />
+            </Route>
+            <Route element={<RouteRole chemin="/photos" />}>
+              <Route path="/photos" element={<CampagnesPhotos />} />
+              <Route path="/photos/:id" element={<Visionneuse />} />
             </Route>
             {/* Collecte (US-106) : collecteur seulement. Un administrateur sans ce rôle reçoit « Accès refusé ». */}
             <Route element={<RouteRole chemin="/collecte" />}>

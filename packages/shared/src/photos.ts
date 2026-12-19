@@ -37,3 +37,34 @@ export interface AccusePhoto {
   /** Segment de 100 m de la photo ; null si elle est hors itinéraire. */
   segment: string | null;
 }
+
+/** Une photo reçue par le serveur, pour la carte et la visionneuse (GET /campaigns/:id/photos, US-111). */
+export interface PhotoCampagne {
+  id: string;
+  lat: number;
+  lon: number;
+  /** null si la photo est hors itinéraire. */
+  pk: number | null;
+  segment: { numero: number; pkDebut: number; pkFin: number } | null;
+  horsItineraire: boolean;
+  precisionM: number | null;
+  capDeg: number | null;
+  vitesseKmh: number | null;
+  /** Date et heure de la prise, ISO 8601. */
+  prisLe: string;
+}
+
+/**
+ * Ordre de la visionneuse : celui de la route telle qu'on la parcourt (PK croissants à l'aller, décroissants au retour),
+ * puis l'heure de prise. Les photos hors itinéraire, qui n'ont pas de PK, sont à la fin.
+ */
+export function trierPhotos<T extends { pk: number | null; prisLe: string }>(photos: readonly T[], sens: 'aller' | 'retour'): T[] {
+  const signe = sens === 'aller' ? 1 : -1;
+  return [...photos].sort((a, b) => {
+    if (a.pk === null || b.pk === null) {
+      if (a.pk === b.pk) return a.prisLe.localeCompare(b.prisLe);
+      return a.pk === null ? 1 : -1;
+    }
+    return signe * (a.pk - b.pk) || a.prisLe.localeCompare(b.prisLe);
+  });
+}

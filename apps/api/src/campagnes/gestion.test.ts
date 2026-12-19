@@ -263,6 +263,26 @@ describe('GET /campaigns : vue de gestion', () => {
     expect(res.body[0].collecteur).toBeUndefined();
   });
 
+  it('le valideur et le consultant reçoivent toutes les campagnes commencées, avec leur avancement (US-111)', async () => {
+    const r = await route();
+    const col = await creerCompte(['collecteur']);
+    for (const statut of ['preparee', 'en_cours', 'terminee', 'validee']) await campagne(col._id, r, { statut, vehicule: statut });
+    const vehicules = (b: { vehicule: string }[]) => b.map((c) => c.vehicule).sort();
+    for (const role of ['valideur', 'consultant'] as const) {
+      const { app, cookie } = await session([role]);
+      const res = await request(app).get('/api/v1/campaigns').set('Cookie', cookie);
+      expect(vehicules(res.body)).toEqual(['en_cours', 'terminee', 'validee']);
+      expect(res.body[0]).toMatchObject({ photosRecues: 0, photosAttendues: 125 });
+      expect((await request(app).get('/api/v1/campaigns?vue=gestion').set('Cookie', cookie)).status).toBe(403);
+    }
+    // Un compte qui est aussi collecteur garde sa liste de collecte, et demande l'autre avec ?vue=consultation.
+    const double = await session(['collecteur', 'valideur']);
+    expect((await request(double.app).get('/api/v1/campaigns').set('Cookie', double.cookie)).body).toEqual([]);
+    expect(vehicules((await request(double.app).get('/api/v1/campaigns?vue=consultation').set('Cookie', double.cookie)).body)).toHaveLength(3);
+    const admin = await session(['administrateur']);
+    expect((await request(admin.app).get('/api/v1/campaigns?vue=consultation').set('Cookie', admin.cookie)).status).toBe(403);
+  });
+
   it('?vue=gestion donne la liste de gestion à un administrateur qui est aussi collecteur, et est refusée à un collecteur (403)', async () => {
     const r = await route();
     const autre = await creerCompte(['collecteur']);

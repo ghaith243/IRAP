@@ -27,6 +27,8 @@ export const ELEMENTS_MENU: readonly ElementMenu[] = [
   // Couvre aussi /collecte/:id et /collecte/:id/photos (« Mes photos »). Collecteur seulement : un administrateur
   // sans ce rôle ne voit pas l'entrée et reçoit « Accès refusé » (docs/acces.md).
   { chemin: '/collecte', libelle: 'Collecte', roles: ['collecteur'] },
+  // Couvre aussi /photos/:id (carte et visionneuse d'une campagne, US-111).
+  { chemin: '/photos', libelle: 'Photos', roles: ['valideur', 'consultant'] },
   { chemin: '/admin/comptes', libelle: 'Comptes', roles: ['administrateur'] },
   // Couvre aussi /admin/routes/nouvelle et /admin/routes/:id.
   { chemin: '/admin/routes', libelle: 'Routes', roles: ['administrateur'] },
@@ -59,11 +61,14 @@ export function elementsVisibles(roles: readonly Role[] | null): ElementMenu[] {
 
 /**
  * Page d'arrivée après la connexion : tout compte qui a le rôle collecteur → /collecte (même s'il est aussi
- * administrateur : il est là pour collecter) ; sinon administrateur → comptes ; sinon l'accueil.
+ * administrateur : il est là pour collecter) ; sinon administrateur → comptes ; valideur ou consultant → photos ;
+ * sinon l'accueil.
  */
 export function pageAccueilPour(roles: readonly Role[]): string {
   const collecte = trouver('/collecte');
   if (collecte && peutAcceder(collecte, roles)) return '/collecte';
   if (roles.includes('administrateur')) return '/admin/comptes';
+  const photos = trouver('/photos');
+  if (photos && peutAcceder(photos, roles)) return '/photos';
   return '/';
 }

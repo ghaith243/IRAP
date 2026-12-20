@@ -233,6 +233,16 @@ Dans « Accidents » (rôle `administrateur`), on saisit un accident à la main 
 - Même date, même route, même PK et même gravité : c'est un doublon, il est refusé. Réimporter un fichier corrigé n'ajoute donc que les lignes manquantes.
 - Des données inventées pour la démo se cochent « fictives » à l'import : elles sont signalées partout.
 
+## Étoiles (US-301, US-302)
+
+Chaque segment validé reçoit un score (SRS) et de 1 à 5 étoiles pour les occupants, les motocyclistes, les piétons et les cyclistes. Le calcul est un module pur, `packages/shared/src/etoiles.ts`, testé avec les dix exemples du cahier des charges.
+
+- Un segment non validé, ou qu'aucun tronçon ne couvre, est « incomplet » : il n'a pas d'étoiles.
+- Vitesse de calcul : la plus élevée entre la vitesse limite du tronçon et la moyenne GPS du segment, arrondie au km/h.
+- Piétons et cyclistes : « non applicable » s'ils ne sont ni attendus sur le tronçon, ni visibles sur le segment ou ses deux voisins.
+- Un segment à cheval sur deux tronçons prend le cas le plus défavorable.
+- Le calcul se fait à chaque validation (le segment et ses voisins). Après un changement de paramètre ou de tronçon, l'administrateur clique sur « Recalculer », dans « Paramètres » ou sur la fiche d'une campagne, qui signale « à recalculer ».
+
 ## Paramètres du calcul (US-306)
 
 Les facteurs, les bandes d'étoiles et les seuils du cahier des charges (§3.2 et §3.3) sont en base, et l'administrateur les modifie dans « Paramètres ». Leurs valeurs d'origine sont dans `packages/shared/src/parametres.ts`. `npm run seed` les crée sans jamais écraser une valeur modifiée. Chaque changement garde l'ancienne valeur, la nouvelle, l'auteur et la date. Une valeur impossible (bornes dans le désordre, facteur négatif) est refusée.

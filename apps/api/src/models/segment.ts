@@ -1,4 +1,4 @@
-import { CATEGORIES_USAGERS, CODES_ATTRIBUTS, ORIGINES, STATUTS_SEGMENT, estValeurAutorisee } from '@irap/shared';
+import { CATEGORIES_USAGERS, CODES_ATTRIBUTS, ORIGINES, STATUTS_SEGMENT, TYPES_COLLISION, estValeurAutorisee } from '@irap/shared';
 import { Schema, model, type InferSchemaType } from 'mongoose';
 import { ligneSchema } from './geojson';
 
@@ -30,14 +30,25 @@ const attributSchema = new Schema(
   { _id: false },
 );
 
-/** Résultat du calcul pour une catégorie d'usagers (rempli au sprint 3, US-301). */
+/** Un terme du SRS, avec le détail du calcul (US-301). */
+const termeSchema = new Schema(
+  {
+    type: { type: String, enum: [...TYPES_COLLISION], required: true },
+    probabilite: { type: Number, required: true },
+    gravite: { type: Number, required: true },
+    facteurVitesse: { type: Number, default: null },
+    score: { type: Number, required: true },
+  },
+  { _id: false },
+);
+
+/** Résultat pour une catégorie d'usagers. Un segment incomplet n'a pas de résultats du tout (`resultats` null). */
 const resultatSchema = new Schema(
   {
-    statut: { type: String, enum: ['calcule', 'incomplet', 'non_applicable'], required: true },
+    statut: { type: String, enum: ['calcule', 'non_applicable'], required: true },
     srs: { type: Number, default: null },
     etoiles: { type: Number, default: null, min: 1, max: 5 },
-    // Termes du SRS : sr, cf, ci (occupants, motocyclistes), pl (piétons), cl, cc (cyclistes).
-    termes: { type: Map, of: Number, default: undefined },
+    termes: { type: [termeSchema], default: undefined },
     facteurDominant: { type: String, default: null },
   },
   { _id: false },
@@ -64,6 +75,9 @@ const segmentSchema = new Schema(
       ),
       default: null,
     },
+    // Vitesse utilisée par le calcul, et vitesse limite du tronçon à ce moment-là.
+    vitesseCalculKmh: { type: Number, default: null },
+    vitesseLimiteKmh: { type: Number, default: null },
     calculeLe: { type: Date, default: null },
   },
   { timestamps: true },

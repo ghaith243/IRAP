@@ -3,6 +3,7 @@ import { ATTRIBUTS, LIBELLES_VALEURS, type CodeAttribut, type CorpsDecision, typ
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErreurApi, appelApi } from '../api';
 import { messageErreur } from '../erreurs';
+import { TableauEtoiles } from '../etoiles/TableauEtoiles';
 import { nombre, pk } from '../format';
 import { urlPhoto } from '../photos/fichier';
 import { LIBELLE_BADGE, actionClavier, badge, choixInitial, confianceFaible, estComplet, type Choix } from './controle';
@@ -221,6 +222,12 @@ export function ControleSegment({ id, seuil, brouillons, surDecision }: Props) {
           </p>
         )}
       </div>
+
+      {segment.calcul && (
+        <div className="validation-etoiles">
+          <TableauEtoiles calcul={segment.calcul} />
+        </div>
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 /** Validation des segments par un humain (F2.3, US-206) : l'IA propose, le valideur décide. */
 import { CODES_ATTRIBUTS, type CodeAttribut, type Origine } from './attributs';
+import type { CalculSegment } from './etoiles';
 import type { PhotoCampagne } from './photos';
 
 export const STATUTS_SEGMENT = ['a_valider', 'valide', 'rejete'] as const;
@@ -46,6 +47,8 @@ export interface SegmentDetail {
   photos: Pick<PhotoCampagne, 'id' | 'pk' | 'prisLe' | 'capDeg' | 'vitesseKmh'>[];
   /** Dernière décision, null si personne n'a encore contrôlé ce segment. */
   controle: { par: string; le: string } | null;
+  /** Scores et étoiles ; null tant que le segment est incomplet (US-301, US-302). */
+  calcul: CalculSegment | null;
   /** À renvoyer avec la décision : elle est refusée si le segment a changé entre-temps. */
   version: string;
 }

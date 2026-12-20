@@ -6,6 +6,7 @@ import { Router, type Response } from 'express';
 import mongoose from 'mongoose';
 import { exigerRole } from '../auth/middleware';
 import { repondreErreur } from '../erreurs';
+import { calculerCampagne } from '../etoiles/calcul';
 import { Campaign, Segment } from '../models';
 import { lireDecision } from './decision';
 import { enregistrerDecision, lireSegment } from './segments';
@@ -31,7 +32,7 @@ export function routesSegments(): Router {
       if (!mongoose.isValidObjectId(req.params.id)) return introuvable(res);
       const lu = lireDecision(req.body);
       if ('champs' in lu) return repondreErreur(res, 400, 'requete_invalide', 'Requête invalide', lu.champs);
-      const segment = await Segment.findById(req.params.id).select('campagne').lean();
+      const segment = await Segment.findById(req.params.id).select('campagne numero').lean();
       if (!segment) return introuvable(res);
       const campagne = await Campaign.findById(segment.campagne).select('statut').lean();
       if (campagne?.statut !== 'en_cours' && campagne?.statut !== 'terminee') {
@@ -41,6 +42,8 @@ export function routesSegments(): Router {
       if (!(await enregistrerDecision(segment._id, lu.decision, auteur))) {
         return repondreErreur(res, 409, 'segment_modifie', 'Ce segment a changé depuis que vous l’avez ouvert : vérifiez-le avant de décider');
       }
+      // La décision est enregistrée : un calcul raté ne doit pas la faire croire perdue. « Recalculer » le rattrapera.
+      await calculerCampagne(segment.campagne, segment.numero).catch((e: unknown) => console.error('[etoiles] calcul raté :', e));
       res.json(await lireSegment(segment._id));
     } catch (erreur) {
       next(erreur);

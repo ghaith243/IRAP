@@ -1,5 +1,5 @@
 /** Paramètres du calcul en base, avec leur historique (F3.6, US-306). */
-import { CLES_PARAMETRES, PARAMETRES_DEFAUT, type CleParametre, type ParametreLu, type ValeurParametre } from '@irap/shared';
+import { CLES_PARAMETRES, PARAMETRES_DEFAUT, type CleParametre, type ParametreLu, type ValeurParametre, type ValeursParametres } from '@irap/shared';
 import type { Types } from 'mongoose';
 import { Parametre } from '../models';
 
@@ -53,4 +53,10 @@ export async function changerParametre(cle: CleParametre, valeur: ValeurParametr
     if (r.matchedCount === 0) return null;
   }
   return versLu((await Parametre.findOne({ cle }).populate('historique.auteur', 'nom').lean())!);
+}
+
+/** Les valeurs seules, pour le calcul des étoiles ; un paramètre absent de la base garde sa valeur d'origine. */
+export async function lireValeurs(): Promise<ValeursParametres> {
+  const lus = await Parametre.find({ cle: { $in: CLES_PARAMETRES } }).select('cle valeur').lean();
+  return { ...PARAMETRES_DEFAUT, ...Object.fromEntries(lus.map((p) => [p.cle, p.valeur])) } as ValeursParametres;
 }

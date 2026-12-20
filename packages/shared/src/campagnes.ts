@@ -1,4 +1,5 @@
 /** Formes échangées entre l'API, l'application du collecteur (US-106) et l'écran des campagnes (US-105). */
+import type { EtatEtoiles } from './etoiles';
 import type { ClasseRoute, LigneGeoJSON, Role, Sens, StatutCampagne } from './domaine';
 
 /** Une campagne dans la liste « mes campagnes » (GET /campaigns). */
@@ -43,6 +44,7 @@ export interface CampagneDetail {
   avancement: Avancement;
   couverture: Couverture;
   analyse: AnalyseIA;
+  etoiles: EtatEtoiles;
   /** Statuts que l'utilisateur connecté peut donner à cette campagne (voir transitionsPossibles). */
   transitionsPossibles: StatutCampagne[];
   /** Précision GPS maximale acceptée, en mètres (paramètre collecte.precision_gps_max_m). */

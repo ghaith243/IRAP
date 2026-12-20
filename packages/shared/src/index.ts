@@ -4,6 +4,7 @@ export * from './attributs';
 export * from './campagnes';
 export * from './comptes';
 export * from './domaine';
+export * from './etoiles';
 export * from './parametres';
 export * from './photos';
 export * from './routes';

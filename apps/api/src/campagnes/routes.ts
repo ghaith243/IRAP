@@ -1,7 +1,7 @@
 /**
  * Campagnes (US-105, US-106) : GET /campaigns, GET /campaigns/:id, POST /campaigns, PATCH /campaigns/:id,
  * PATCH /campaigns/:id/statut, DELETE /campaigns/:id, POST /campaigns/:id/photos (US-109, voir photos.ts)
- * GET /campaigns/:id/photos (US-111) et GET /campaigns/:id/segments (US-206).
+ * GET /campaigns/:id/photos (US-111), GET /campaigns/:id/segments (US-206) et POST /campaigns/:id/compute (US-301).
  */
 import {
   STATUTS_CAMPAGNE,
@@ -28,6 +28,7 @@ import { exigerRole } from '../auth/middleware';
 import { repondreErreur } from '../erreurs';
 import { trancher } from '../geo/pk';
 import { Campaign, Photo, Route, Segment, User } from '../models';
+import { calculerCampagne, lireEtatEtoiles } from '../etoiles/calcul';
 import { exigerSaCampagne, lireFormulaire, recevoirPhoto } from './photos';
 import { listerSegments } from '../segments/segments';
 import { lirePrecisionMaxM, lireSeuilConfiance } from './reglages';
@@ -268,6 +269,7 @@ export function routesCampagnes(photosDir: string, surPhotoRecue?: () => void): 
         avancement: { photosRecues: photos.get(String(c._id)) ?? 0, photosAttendues: attendues(c) },
         couverture: await lireCouverture(c._id),
         analyse: await lireAnalyse(c._id),
+        etoiles: await lireEtatEtoiles(c._id),
         transitionsPossibles: transitionsPossibles(c.statut, {
           roles: req.utilisateur!.roles,
           estSonCollecteur: c.collecteur !== null && String(c.collecteur._id) === req.utilisateur!.id,
@@ -410,6 +412,16 @@ export function routesCampagnes(photosDir: string, surPhotoRecue?: () => void): 
         segments: await listerSegments(campagne._id, campagne.sens),
       };
       res.json(reponse);
+    } catch (erreur) {
+      next(erreur);
+    }
+  });
+
+  routeur.post('/:id/compute', exigerRole('administrateur'), async (req, res, next) => {
+    try {
+      const campagne = mongoose.isValidObjectId(req.params.id) ? await Campaign.exists({ _id: req.params.id }) : null;
+      if (!campagne) return introuvable(res);
+      res.json(await calculerCampagne(new mongoose.Types.ObjectId(String(campagne._id))));
     } catch (erreur) {
       next(erreur);
     }

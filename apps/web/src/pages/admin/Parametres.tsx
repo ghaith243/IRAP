@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { appelApi } from '../../api';
 import { messageErreur } from '../../erreurs';
 import { CarteParametre } from '../../parametres/CarteParametre';
+import { RecalculerTout } from '../../parametres/RecalculerTout';
 
 export function Parametres() {
   const [parametres, setParametres] = useState<ParametreLu[] | null>(null);
@@ -33,6 +34,7 @@ export function Parametres() {
           {erreur}
         </p>
       )}
+      <RecalculerTout />
       {!parametres && !erreur && <p className="discret">Chargement…</p>}
       {parametres &&
         GROUPES_PARAMETRES.map((g) => (

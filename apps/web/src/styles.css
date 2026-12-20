@@ -1197,3 +1197,80 @@ button[aria-pressed='true'] {
   margin-top: 0.5rem;
   font-size: 0.9rem;
 }
+
+/* Étoiles (US-302) : couleurs du rapport de l'ONSR */
+.etoiles {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.etoiles-5 {
+  background: #1e7a3c;
+  color: #fff;
+}
+
+.etoiles-4 {
+  background: #ffd93b;
+  color: #1b2733;
+}
+
+.etoiles-3 {
+  background: #f5921e;
+  color: #1b2733;
+}
+
+.etoiles-2 {
+  background: #c4281b;
+  color: #fff;
+}
+
+.etoiles-1 {
+  background: #111;
+  color: #fff;
+}
+
+.etoiles-na {
+  background: #d5d9de;
+  color: #1b2733;
+  letter-spacing: normal;
+}
+
+.tableau-etoiles {
+  border-collapse: collapse;
+}
+
+.tableau-etoiles th,
+.tableau-etoiles td {
+  padding: 0.3rem 1.25rem 0.3rem 0;
+  border-bottom: 1px solid var(--bord);
+  text-align: left;
+}
+
+.tableau-etoiles thead th {
+  color: var(--discret);
+  font-weight: 400;
+}
+
+.validation-etoiles {
+  grid-column: 1 / -1;
+}
+
+.recalculer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.recalculer .discret {
+  flex: 1;
+  min-width: 15rem;
+}
+
+.recalculer p {
+  flex-basis: 100%;
+  margin: 0;
+}

@@ -1,0 +1,124 @@
+/** Étoiles par l'API, avec la base (US-301, US-302, US-306). Le calcul lui-même est testé dans packages/shared. */
+import { CODES_ATTRIBUTS, type SegmentDetail } from '@irap/shared';
+import request from 'supertest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { Campaign, Route, Segment } from '../models';
+import { connecterAvec, nouvelleApp } from '../test/aides';
+import { DELAI_DEMARRAGE_MS, arreterBaseDeTest, demarrerBaseDeTest, viderBase } from '../test/base-memoire';
+
+beforeAll(demarrerBaseDeTest, DELAI_DEMARRAGE_MS);
+afterAll(arreterBaseDeTest);
+beforeEach(viderBase);
+
+const TRACE = { type: 'LineString' as const, coordinates: [[10.5, 33.3], [10.5, 33.308993]] };
+/** Premier exemple du cahier des charges : SRS 12,4 et 3 étoiles à 90 km/h pour les occupants. */
+const EXEMPLE: Record<string, string> = {
+  glissiere: 'absente', obstacle: 'lt_5m', accotement: 'etroit', separation: 'marquage_visible',
+  intersection: 'aucune', trottoir: 'absent', pietons_cyclistes: 'non', voies: '1',
+};
+
+async function preparer({ finTroncon = 1 } = {}) {
+  const app = nouvelleApp();
+  const { compte, cookie } = await connecterAvec(app, ['valideur', 'administrateur']);
+  const route = await Route.create({
+    nom: 'RN1', classe: 'RN', pkDebut: 0, pkFin: 1, trace: TRACE,
+    troncons: [{ pkDebut: 0, pkFin: finTroncon, vitesseLimite: 90, pietonsAttendus: false, cyclistesAttendus: false }],
+  });
+  const campagne = await Campaign.create({ route: route._id, sens: 'aller', statut: 'terminee', date: new Date('2026-12-20'), collecteur: compte._id });
+  const segments = await Segment.insertMany(
+    [0, 1, 2, 3].map((numero) => ({
+      campagne: campagne._id, numero, pkDebut: numero / 10, pkFin: (numero + 1) / 10, geometrie: TRACE, vitesseMoyenneKmh: 62,
+      attributs: CODES_ATTRIBUTS.map((nom) => ({ nom })),
+    })),
+  );
+  const api = (methode: 'get' | 'post' | 'put' | 'patch', chemin: string, corps?: object) => {
+    const r = request(app)[methode](`/api/v1${chemin}`).set('Cookie', cookie);
+    return corps ? r.send(corps) : r;
+  };
+  const lire = async (n: number) => (await api('get', `/segments/${String(segments[n]!._id)}`)).body as SegmentDetail;
+  const decider = async (n: number, corps: object) =>
+    (await api('put', `/segments/${String(segments[n]!._id)}/attributes`, { version: (await lire(n)).version, ...corps })).body as SegmentDetail;
+  const valider = (n: number, extra: Record<string, string> = {}) => decider(n, { decision: 'valider', attributs: { ...EXEMPLE, ...extra } });
+  const calculer = async () => (await api('post', `/campaigns/${String(campagne._id)}/compute`)).body;
+  const etat = async () => (await api('get', `/campaigns/${String(campagne._id)}`)).body.etoiles;
+  return { api, route, campagne, lire, decider, valider, calculer, etat };
+}
+
+describe('à la validation', () => {
+  it('le segment reçoit ses scores et ses étoiles, avec le détail et la vitesse la plus élevée', async () => {
+    const { valider, lire, etat } = await preparer();
+    const s = await valider(0);
+    expect(s.calcul).toMatchObject({
+      vitesseKmh: 90,
+      vitesseLimite: 90,
+      resultats: {
+        occupants: { statut: 'calcule', srs: 12.4, etoiles: 3 },
+        motocyclistes: { statut: 'calcule', srs: 19.2, etoiles: 2 },
+        pietons: { statut: 'non_applicable' },
+        cyclistes: { statut: 'non_applicable' },
+      },
+    });
+    expect((await lire(0)).calcul).toEqual(s.calcul);
+    expect((s.calcul!.resultats.occupants as { termes: unknown[] }).termes[0]).toEqual({ type: 'sr', probabilite: 1.4, gravite: 6, facteurVitesse: 1, score: 8.4 });
+    expect((await lire(1)).calcul).toBeNull();
+    expect(await etat()).toEqual({ calcules: 1, incomplets: 3, aRecalculer: false });
+  });
+
+  it('des piétons visibles rendent aussi les voisins applicables, pas plus loin, sans périmer leur version', async () => {
+    const { valider, lire } = await preparer();
+    await valider(0);
+    await valider(2);
+    const avant = await lire(0);
+    await valider(1, { pietons_cyclistes: 'oui' });
+    await valider(3);
+    const pietons = async (n: number) => (await lire(n)).calcul!.resultats.pietons;
+    expect(await pietons(1)).toMatchObject({ srs: 20, etoiles: 1 });
+    expect(await pietons(0)).toMatchObject({ srs: 10, etoiles: 2 });
+    expect(await pietons(2)).toMatchObject({ srs: 10, etoiles: 2 });
+    expect(await pietons(3)).toEqual({ statut: 'non_applicable' });
+    expect((await lire(0)).version).toBe(avant.version);
+  });
+
+  it('un segment rejeté perd ses étoiles', async () => {
+    const { valider, decider, etat } = await preparer();
+    await valider(0);
+    expect((await decider(0, { decision: 'rejeter' })).calcul).toBeNull();
+    expect(await etat()).toEqual({ calcules: 0, incomplets: 4, aRecalculer: false });
+  });
+
+  it('sans tronçon, le segment est validé mais reste incomplet', async () => {
+    const { valider } = await preparer({ finTroncon: 0.1 });
+    expect((await valider(0)).calcul).not.toBeNull();
+    expect(await valider(1)).toMatchObject({ statut: 'valide', calcul: null });
+  });
+});
+
+describe('recalculer', () => {
+  it('un paramètre modifié est signalé, puis pris en compte au recalcul', async () => {
+    const { api, valider, calculer, etat, lire } = await preparer();
+    await valider(0);
+    await new Promise((r) => setTimeout(r, 5));
+    await api('patch', '/parameters/ia.seuil_confiance', { valeur: 0.7 });
+    expect((await etat()).aRecalculer).toBe(false);
+    await api('patch', '/parameters/cf.gravite.occupants', { valeur: 5 });
+    expect((await etat()).aRecalculer).toBe(true);
+    expect((await lire(0)).calcul!.resultats.occupants).toMatchObject({ srs: 12.4, etoiles: 3 });
+    expect(await calculer()).toEqual({ calcules: 1, incomplets: 3 });
+    expect((await lire(0)).calcul!.resultats.occupants).toMatchObject({ srs: 13.4, etoiles: 2 });
+    expect((await etat()).aRecalculer).toBe(false);
+  });
+
+  it('un tronçon modifié est signalé aussi ; des segments validés avant US-301 sont rattrapés', async () => {
+    const { api, route, campagne, valider, calculer, etat, lire } = await preparer();
+    await valider(0);
+    await new Promise((r) => setTimeout(r, 5));
+    await api('put', `/routes/${String(route._id)}/troncons`, { troncons: [{ pkDebut: 0, pkFin: 1, vitesseLimite: 50, pietonsAttendus: true }] });
+    expect((await etat()).aRecalculer).toBe(true);
+    await calculer();
+    // 62 km/h au GPS dépasse la limite de 50.
+    expect((await lire(0)).calcul).toMatchObject({ vitesseKmh: 62, vitesseLimite: 50, resultats: { pietons: { srs: 6, etoiles: 3 } } });
+
+    await Segment.updateMany({ campagne: campagne._id }, { resultats: null, calculeLe: null });
+    expect(await etat()).toEqual({ calcules: 0, incomplets: 4, aRecalculer: true });
+  });
+});

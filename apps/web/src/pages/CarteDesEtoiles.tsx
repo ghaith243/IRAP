@@ -10,6 +10,7 @@ import { dateFr } from '../campagnes/libelles';
 import { messageErreur } from '../erreurs';
 import { CentrerSur } from '../etoiles/CentrerSur';
 import { PanneauSegment } from '../etoiles/PanneauSegment';
+import { StatistiquesEtoiles } from '../etoiles/StatistiquesEtoiles';
 import { SegmentsDangereux } from '../etoiles/SegmentsDangereux';
 import { NIVEAUX, compterNiveaux, couleurDe, libelleDe, niveauDe } from '../etoiles/carte';
 import { pk } from '../format';
@@ -149,6 +150,8 @@ export function CarteDesEtoiles() {
           {choisi ? <PanneauSegment key={choisi} id={choisi} categorie={categorie} /> : <p className="discret">Cliquez sur un segment de la carte pour voir sa photo et son calcul.</p>}
         </div>
       </div>
+
+      <StatistiquesEtoiles campagne={detail.campagne.id} />
 
       <SegmentsDangereux key={categorie} campagne={detail.campagne.id} categorie={categorie} choisi={choisi} montrer={montrer} />
     </section>

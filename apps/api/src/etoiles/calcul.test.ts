@@ -109,6 +109,21 @@ describe('GET /campaigns/:id/stars', () => {
   });
 });
 
+describe('GET /campaigns/:id/stats', () => {
+  it('kilomètres par niveau, incomplets à part, et la cible modifiable', async () => {
+    const { api, campagne, valider } = await preparer();
+    await valider(0); // occupants 3 étoiles
+    await valider(1, { separation: 'marquage_efface', accotement: 'absent', intersection: 't_ou_x' }); // occupants 20,2 : 2 étoiles
+    const lire = async () => (await api('get', `/campaigns/${String(campagne._id)}/stats`)).body;
+    const stats = await lire();
+    expect(stats.cible).toBe(0.75);
+    expect(stats.categories.occupants).toEqual({ kmParEtoiles: [0, 0.1, 0.1, 0, 0], kmNonApplicable: 0, kmIncomplet: 0.2, kmTotal: 0.4, part3Plus: 0.5 });
+    expect(stats.categories.pietons).toMatchObject({ kmNonApplicable: 0.2, part3Plus: null });
+    await api('patch', '/parameters/stats.cible_3_etoiles', { valeur: 0.8 });
+    expect((await lire()).cible).toBe(0.8);
+  });
+});
+
 describe('GET /campaigns/:id/worst', () => {
   it('segments à 1 ou 2 étoiles, SRS décroissant, avec le facteur qui pèse le plus', async () => {
     const { api, campagne, valider } = await preparer();

@@ -132,6 +132,7 @@ const ACCES: LigneAcces[] = [
   { methode: 'GET', chemin: '/photos/:id/file', acces: ['valideur', 'consultant'], appel: (c) => `/photos/${c.idPhoto}/file` },
   { methode: 'GET', chemin: '/campaigns/:id/stars', acces: ['consultant'], appel: (c) => `/campaigns/${c.idCampagneEnCours}/stars` },
   { methode: 'GET', chemin: '/campaigns/:id/worst', acces: ['consultant'], appel: (c) => `/campaigns/${c.idCampagneEnCours}/worst` },
+  { methode: 'GET', chemin: '/campaigns/:id/stats', acces: ['consultant'], appel: (c) => `/campaigns/${c.idCampagneEnCours}/stats` },
   { methode: 'POST', chemin: '/campaigns/:id/compute', acces: ADMIN, appel: (c) => `/campaigns/${c.idCampagneEnCours}/compute` },
   // Validation des segments (US-206).
   { methode: 'GET', chemin: '/campaigns/:id/segments', acces: ['valideur'], appel: (c) => `/campaigns/${c.idCampagneEnCours}/segments` },

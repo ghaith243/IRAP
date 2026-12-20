@@ -15,6 +15,7 @@ import { CampagnesPhotos } from './pages/CampagnesPhotos';
 import { TestPwa } from './pages/TestPwa';
 import { Validation } from './pages/Validation';
 import { Visionneuse } from './pages/Visionneuse';
+import { Accidents } from './pages/admin/Accidents';
 import { Campagnes } from './pages/admin/Campagnes';
 import { Comptes } from './pages/admin/Comptes';
 import { FicheCampagne } from './pages/admin/FicheCampagne';
@@ -106,6 +107,9 @@ export function App() {
               <Route path="/admin/campagnes" element={<Campagnes />} />
               <Route path="/admin/campagnes/nouvelle" element={<NouvelleCampagne />} />
               <Route path="/admin/campagnes/:id" element={<FicheCampagne />} />
+            </Route>
+            <Route element={<RouteRole chemin="/admin/accidents" />}>
+              <Route path="/admin/accidents" element={<Accidents />} />
             </Route>
             <Route element={<RouteRole chemin="/photos" />}>
               <Route path="/photos" element={<CampagnesPhotos />} />

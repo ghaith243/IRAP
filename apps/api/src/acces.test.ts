@@ -17,7 +17,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { Campaign, ImageEntrainement, Photo, Route, Segment } from './models';
+import { Accident, Campaign, ImageEntrainement, Photo, Route, Segment } from './models';
 import { DELAI_DEMARRAGE_MS, arreterBaseDeTest, demarrerBaseDeTest, viderBase } from './test/base-memoire';
 import { JPEG, MOT_DE_PASSE, PHOTOS_DIR_TEST, TOUS_LES_ROLES, connecterAvec, creerCompte, metadonneesPhoto, nouvelleApp, ouvrirSession } from './test/aides';
 import { listerRoutes } from './test/liste-routes';
@@ -42,6 +42,8 @@ interface Contexte {
   idSegment: string;
   /** Une image d'entraînement à annoter, avec son fichier. */
   idImage: string;
+  /** Un accident enregistré. */
+  idAccident: string;
   versionSegment: string;
   /** Un compte collecteur actif, pour créer une campagne. */
   idCollecteur: string;
@@ -155,6 +157,17 @@ const ACCES: LigneAcces[] = [
     appel: (c) => `/annotation/images/${c.idImage}`,
     corps: () => ({ decision: 'ecarter' }),
   },
+  // Accidents (US-401, US-402).
+  { methode: 'GET', chemin: '/accidents', acces: ADMIN },
+  {
+    methode: 'POST',
+    chemin: '/accidents',
+    acces: ADMIN,
+    corps: (c) => ({ route: c.idRoute, date: '2025-01-31', pk: 0.5, gravite: 'deces', usager: 'pieton' }),
+    succes: 201,
+  },
+  { methode: 'POST', chemin: '/accidents/import', acces: ADMIN, corps: () => ({ csv: 'date;route;pk;gravite;usager\n31/01/2025;RN-acces;0,2;deces;pieton' }) },
+  { methode: 'DELETE', chemin: '/accidents/:id', acces: ADMIN, appel: (c) => `/accidents/${c.idAccident}`, succes: 204 },
   { methode: 'DELETE', chemin: '/campaigns/:id', acces: ADMIN, appel: (c) => `/campaigns/${c.idCampagne}`, succes: 204 },
   { methode: 'GET', chemin: '/users', acces: ADMIN },
   {
@@ -226,6 +239,7 @@ describe.each(ACCES)('$methode $chemin', (ligne) => {
       prisLe: new Date('2026-11-23'),
     });
     const segment = await Segment.create({ campagne: enCours._id, numero: 0, pkDebut: 0, pkFin: 0.1, geometrie: TRACE });
+    const accident = await Accident.create({ route: autreRoute._id, pk: 0.5, date: new Date('2025-01-30'), gravite: 'deces', usager: 'pieton' });
     const image = await ImageEntrainement.create({ fichier: 'acces_00001.jpg' });
     mkdirSync(path.join(PHOTOS_DIR_TEST, 'entrainement'), { recursive: true });
     writeFileSync(path.join(PHOTOS_DIR_TEST, 'entrainement', 'acces_00001.jpg'), JPEG);
@@ -235,6 +249,7 @@ describe.each(ACCES)('$methode $chemin', (ligne) => {
       idPhoto: String(photo._id),
       idSegment: String(segment._id),
       idImage: String(image._id),
+      idAccident: String(accident._id),
       versionSegment: segment.updatedAt.toISOString(),
       idCampagneEnCours: String(enCours._id),
       idCompte: String(cible._id),
@@ -326,6 +341,7 @@ describe('les rôles se cumulent, mais l’administrateur n’a pas les droits d
       idPhoto: String(new mongoose.Types.ObjectId()),
       idSegment: String(new mongoose.Types.ObjectId()),
       idImage: String(new mongoose.Types.ObjectId()),
+      idAccident: String(new mongoose.Types.ObjectId()),
       versionSegment: new Date().toISOString(),
       idCollecteur: String(new mongoose.Types.ObjectId()),
     };

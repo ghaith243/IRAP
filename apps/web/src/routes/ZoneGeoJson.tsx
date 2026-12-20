@@ -1,6 +1,7 @@
 /** Zone de dépôt d'un fichier GeoJSON (glisser-déposer, ou clic pour choisir un fichier). */
 import type { LigneGeoJSON } from '@irap/shared';
-import { useRef, useState, type DragEvent } from 'react';
+import { useState } from 'react';
+import { ZoneDepot } from '../ZoneDepot';
 import { TAILLE_MAX_OCTETS, lireGeoJson } from './geojson';
 
 export function ZoneGeoJson({
@@ -12,12 +13,9 @@ export function ZoneGeoJson({
   nomFichier: string | null;
   libelle?: string;
 }) {
-  const [survol, setSurvol] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
-  const champ = useRef<HTMLInputElement>(null);
 
-  async function lire(fichier: File | undefined) {
-    if (!fichier) return;
+  async function lire(fichier: File) {
     setErreur(null);
     if (fichier.size > TAILLE_MAX_OCTETS) {
       setErreur('Ce fichier est trop gros (4 Mo au plus).');
@@ -33,47 +31,15 @@ export function ZoneGeoJson({
     }
   }
 
-  function deposer(e: DragEvent) {
-    e.preventDefault();
-    setSurvol(false);
-    void lire(e.dataTransfer.files[0]);
-  }
-
   return (
     <div>
-      <div
-        className={`zone-depot${survol ? ' survol' : ''}`}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setSurvol(true);
-        }}
-        onDragLeave={() => setSurvol(false)}
-        onDrop={deposer}
-        onClick={() => champ.current?.click()}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            champ.current?.click();
-          }
-        }}
-        role="button"
-        tabIndex={0}
-        aria-label="Zone de dépôt du fichier GeoJSON"
-      >
-        <p>{nomFichier ? `Fichier lu : ${nomFichier}` : libelle}</p>
-        <p className="discret">ou cliquez pour choisir un fichier (.geojson, .json)</p>
-        <input
-          ref={champ}
-          type="file"
-          accept=".geojson,.json,application/geo+json,application/json"
-          data-testid="champ-fichier"
-          hidden
-          onChange={(e) => {
-            void lire(e.target.files?.[0]);
-            e.target.value = '';
-          }}
-        />
-      </div>
+      <ZoneDepot
+        nom="Zone de dépôt du fichier GeoJSON"
+        texte={nomFichier ? `Fichier lu : ${nomFichier}` : libelle}
+        formats=".geojson, .json"
+        accept=".geojson,.json,application/geo+json,application/json"
+        onFichier={(f) => void lire(f)}
+      />
       {erreur && (
         <p className="alerte" role="alert">
           {erreur}

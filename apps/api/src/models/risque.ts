@@ -1,4 +1,4 @@
-import { GRAVITES, USAGERS } from '@irap/shared';
+import { GRAVITES, SOURCES_ACCIDENT, USAGERS } from '@irap/shared';
 import { Schema, model, type InferSchemaType } from 'mongoose';
 
 /** Accident (F4.1). source = 'fictif' pour le jeu de démonstration, toujours signalé comme tel. */
@@ -10,11 +10,12 @@ const accidentSchema = new Schema(
     gravite: { type: String, enum: [...GRAVITES], required: true },
     usager: { type: String, enum: [...USAGERS], required: true },
     section: { type: Schema.Types.ObjectId, ref: 'Section', default: null },
-    source: { type: String, enum: ['saisie', 'import', 'fictif'], default: 'saisie' },
+    source: { type: String, enum: [...SOURCES_ACCIDENT], default: 'saisie' },
   },
   { timestamps: true },
 );
-accidentSchema.index({ route: 1, pk: 1, date: 1 });
+// Même date, route, PK et gravité : c'est un doublon (US-402).
+accidentSchema.index({ route: 1, pk: 1, date: 1, gravite: 1 }, { unique: true });
 
 /** Trafic moyen journalier annuel d'une route ou d'une portion de route (F4.3). */
 const traficSchema = new Schema(

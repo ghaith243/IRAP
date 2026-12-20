@@ -223,6 +223,16 @@ Pour essayer la collecte à son bureau, sans caméra ni GPS : ouvrir l'applicati
 
 Pour un essai de bout en bout : se connecter avec un compte collecteur (`collecteur@irap.local` pour la démo), ouvrir la campagne de démonstration avec `?simulation=1`, cocher « Téléphone fixé », démarrer, laisser rouler environ 1 km (une photo tous les 100 m), arrêter, puis ouvrir « Mes photos ». Une campagne passée à `en_cours` ou `terminee` par l'essai se remet à `preparee` dans la base avec mongosh.
 
+## Accidents (US-401, US-402)
+
+Dans « Accidents » (rôle `administrateur`), on saisit un accident à la main ou on dépose un fichier CSV. Colonnes, dans n'importe quel ordre : `date`, `route`, `pk`, `gravite`, `usager` (modèle à télécharger sur l'écran).
+
+- Date : `20/12/2026` ou `2026-12-20`. PK : `12,4` ou `12.4`. Séparateur : `;`, `,` ou tabulation. Fichiers d'Excel (Windows-1252) et UTF-8.
+- Gravité : `deces`, `blessure_grave`, `blessure_legere`. Usager : `vehicule`, `motocycliste`, `pieton`, `cycliste`. Les libellés (« Blessure grave ») sont acceptés aussi.
+- Le fichier est d'abord contrôlé sans rien écrire (`?dryRun=true`) : le rapport donne « ligne N : motif ». Après confirmation, seules les lignes valides sont importées.
+- Même date, même route, même PK et même gravité : c'est un doublon, il est refusé. Réimporter un fichier corrigé n'ajoute donc que les lignes manquantes.
+- Des données inventées pour la démo se cochent « fictives » à l'import : elles sont signalées partout.
+
 ## Structure du dépôt
 
 ```

@@ -1,4 +1,5 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { routesAccidents } from './accidents/routes';
 import { routesAnnotation } from './annotation/routes';
 import type { ConfigAuth } from './auth/configuration';
 import { exigerConnexion, exigerRole } from './auth/middleware';
@@ -94,6 +95,9 @@ export function createApp(auth: ConfigAuth, deps: Dependances = { verifierIA }) 
 
   // Annotation des images d'entraînement (IA-201) : le valideur annote, l'administrateur exporte.
   api.use('/annotation', exigerBase, exigerConnexion(auth), routesAnnotation(photosDir));
+
+  // Accidents (US-401, US-402) : saisie et import CSV.
+  api.use('/accidents', exigerBase, exigerConnexion(auth), exigerRole('administrateur'), routesAccidents());
 
   app.use('/api/v1', api);
 

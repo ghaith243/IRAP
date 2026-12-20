@@ -16,7 +16,7 @@ import mongoose from 'mongoose';
 import { exigerRole } from '../auth/middleware';
 import { repondreErreur } from '../erreurs';
 import { longueurKm, trancher } from '../geo/pk';
-import { Campaign, Route } from '../models';
+import { Accident, Campaign, Route } from '../models';
 import { lireTroncons, validerRoute } from './validation';
 
 const arrondi = (x: number, decimales: number) => Math.round(x * 10 ** decimales) / 10 ** decimales;
@@ -97,6 +97,8 @@ const reponseNomPris = (res: Response) =>
   repondreErreur(res, 409, 'nom_deja_utilise', 'Une route porte déjà ce nom', { nom: 'Ce nom est déjà utilisé' });
 const reponseCampagnes = (res: Response, nb: number, action: string) =>
   repondreErreur(res, 409, 'route_avec_campagnes', `${action} : ${nb} campagne${nb > 1 ? 's existent' : ' existe'} sur cette route`, { nbCampagnes: nb });
+const reponseAccidents = (res: Response, nb: number, action: string) =>
+  repondreErreur(res, 409, 'route_avec_accidents', `${action} : ${nb} accident${nb > 1 ? 's' : ''} sur cette route`, { nbAccidents: nb });
 const introuvable = (res: Response) => repondreErreur(res, 404, 'introuvable', 'Route introuvable');
 
 export function routesVoies(): Router {
@@ -172,6 +174,8 @@ export function routesVoies(): Router {
         return repondreErreur(res, 400, 'requete_invalide', 'Requête invalide', { pkFin: 'Le PK de fin doit être supérieur au PK de début' });
       }
       if (touche && refusLongueur(res, trace, pkDebut, pkFin)) return;
+      const horsRoute = touche ? await Accident.countDocuments({ route: route._id, $or: [{ pk: { $lt: pkDebut } }, { pk: { $gt: pkFin } }] }) : 0;
+      if (horsRoute > 0) return reponseAccidents(res, horsRoute, 'Avec ces PK, des accidents seraient hors de la route');
 
       try {
         const apres = await Route.findByIdAndUpdate(
@@ -196,6 +200,8 @@ export function routesVoies(): Router {
       if (!route) return introuvable(res);
       const nbCampagnes = await Campaign.countDocuments({ route: route._id });
       if (nbCampagnes > 0) return reponseCampagnes(res, nbCampagnes, 'La route ne peut pas être supprimée');
+      const nbAccidents = await Accident.countDocuments({ route: route._id });
+      if (nbAccidents > 0) return reponseAccidents(res, nbAccidents, 'La route ne peut pas être supprimée');
       // Les tronçons sont intégrés à la route : ils partent avec elle.
       await Route.deleteOne({ _id: route._id });
       res.status(204).end();

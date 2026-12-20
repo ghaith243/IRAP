@@ -187,3 +187,14 @@ export function facteurDominant(termes: readonly Terme[], a: Record<CodeAttribut
   }[type];
   return { type, cause: cause ?? LIBELLES_COLLISION[type].toLowerCase() };
 }
+
+/** Un segment à 1 ou 2 étoiles dans GET /campaigns/:id/worst?category= (US-305) : le SRS le plus élevé d'abord. */
+export interface SegmentDangereux {
+  id: string;
+  pkDebut: number;
+  pkFin: number;
+  srs: number;
+  etoiles: number;
+  /** Le terme le plus élevé du SRS, et l'attribut qui l'explique. */
+  facteur: { type: TypeCollision; cause: string };
+}

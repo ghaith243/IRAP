@@ -1300,3 +1300,18 @@ button[aria-pressed='true'] {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Segments à 1 ou 2 étoiles (US-305) */
+button.lien {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bleu);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.ligne-choisie {
+  background: var(--bleu-clair);
+}

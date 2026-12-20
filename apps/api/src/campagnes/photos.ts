@@ -12,7 +12,7 @@ import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import mongoose from 'mongoose';
 import multer from 'multer';
 import { randomUUID } from 'node:crypto';
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { repondreErreur } from '../erreurs';
 import { Campaign, Photo } from '../models';
@@ -59,15 +59,38 @@ interface PhotoLue {
 }
 const accuse = (p: PhotoLue): AccusePhoto => ({ photoId: String(p._id), clientId: p.clientId, segment: p.segment ? String(p.segment) : null });
 
+/** Windows refuse un renommage quand un autre envoi de la même photo écrit le même fichier au même moment. */
+const CODES_FICHIER_OCCUPE = new Set(['EPERM', 'EACCES', 'EBUSY']);
+const ESSAIS_RENOMMAGE = 5;
+const existe = (chemin: string) => access(chemin).then(() => true, () => false);
+
+/** Renomme ; si Windows dit « occupé », réessaie un peu, puis garde le fichier déjà posé par l'autre envoi. */
+export async function renommer(provisoire: string, chemin: string, renommage: typeof rename = rename): Promise<void> {
+  for (let essai = 1; ; essai++) {
+    try {
+      return await renommage(provisoire, chemin);
+    } catch (erreur) {
+      const code = (erreur as NodeJS.ErrnoException).code;
+      if (!code || !CODES_FICHIER_OCCUPE.has(code)) throw erreur;
+      if (essai >= ESSAIS_RENOMMAGE) {
+        // Même nom = même photo du téléphone (clientId) : le fichier déjà en place est le bon.
+        if (await existe(chemin)) return;
+        throw erreur;
+      }
+      await new Promise((r) => setTimeout(r, 20 * essai));
+    }
+  }
+}
+
 /** Écrit sous un nom provisoire puis renomme : un fichier à moitié écrit n'a jamais son nom définitif. */
 async function ecrire(chemin: string, contenu: Buffer): Promise<void> {
   const provisoire = `${chemin}.${randomUUID()}.tmp`;
   try {
     await writeFile(provisoire, contenu);
-    await rename(provisoire, chemin);
-  } catch (erreur) {
+    await renommer(provisoire, chemin);
+  } finally {
+    // Après un renommage réussi, il n'existe plus ; sinon, on ne laisse pas de fichier .tmp traîner.
     await rm(provisoire, { force: true });
-    throw erreur;
   }
 }
 

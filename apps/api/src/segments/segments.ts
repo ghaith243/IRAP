@@ -9,6 +9,7 @@ import {
   type Sens,
 } from '@irap/shared';
 import type { Types } from 'mongoose';
+import { versCalcul } from '../etoiles/calcul';
 import { Photo, Segment } from '../models';
 
 /** Les segments de la campagne qui ont au moins une photo, dans l'ordre du parcours. */
@@ -56,6 +57,7 @@ export async function lireSegment(id: unknown): Promise<SegmentDetail | null> {
       vitesseKmh: p.vitesseKmh ?? null,
     })),
     controle: s.controleLe ? { par: auteur?.nom ?? '(compte supprimé)', le: s.controleLe.toISOString() } : null,
+    calcul: versCalcul(s),
     version: s.updatedAt.toISOString(),
   };
 }

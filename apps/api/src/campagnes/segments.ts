@@ -10,6 +10,7 @@ import {
   type PointVitesse,
   type RouteTracee,
 } from '../geo/rattachement';
+import { calculerCampagne } from '../etoiles/calcul';
 import { refairePropositions } from '../ia/analyse';
 import { Campaign, Photo, Segment } from '../models';
 
@@ -99,7 +100,9 @@ export async function majVitesses(campagne: Types.ObjectId, photo: { prisLe: Dat
         return vitesseTrajet(enPoint(p), precedente ? enPoint(precedente) : null);
       }),
     );
-    await Segment.updateOne({ _id: segment }, { $set: { vitesseMoyenneKmh: moyenneKmh(vitesses) } });
+    const s = await Segment.findByIdAndUpdate(segment, { $set: { vitesseMoyenneKmh: moyenneKmh(vitesses) } }).select('statut numero').lean();
+    // Une photo arrivée après la validation peut changer la vitesse, donc les étoiles.
+    if (s?.statut === 'valide') await calculerCampagne(campagne, s.numero);
   }
 }
 
@@ -134,6 +137,8 @@ export async function rattacherCampagne(itineraire: Itineraire, distanceMaxM: nu
   }
   // Une photo qui change de segment emporte ce que l'IA en a dit.
   await refairePropositions(campagne);
+  // Les vitesses ont pu changer.
+  await calculerCampagne(campagne);
   return {
     segments,
     photos: photos.length,

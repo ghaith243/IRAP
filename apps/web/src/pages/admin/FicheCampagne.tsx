@@ -1,5 +1,5 @@
 /** Fiche d'une campagne : détails, avancement, modifier, rouvrir, supprimer (US-105). */
-import type { CampagneDetail } from '@irap/shared';
+import type { BilanCalcul, CampagneDetail } from '@irap/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ErreurApi, appelApi } from '../../api';
@@ -51,7 +51,7 @@ export function FicheCampagne() {
   }
   if (!detail) return <p className="discret">Chargement…</p>;
 
-  const { campagne, route, avancement, couverture, analyse, transitionsPossibles } = detail;
+  const { campagne, route, avancement, couverture, analyse, etoiles, transitionsPossibles } = detail;
   const preparee = campagne.statut === 'preparee';
   const rouvrable = campagne.statut === 'terminee' && transitionsPossibles.includes('en_cours');
 
@@ -64,6 +64,19 @@ export function FicheCampagne() {
       recharger();
     } catch (e) {
       setErreur(e instanceof ErreurApi ? e.message : messageErreur(e));
+    } finally {
+      setAction(null);
+    }
+  }
+
+  async function recalculer() {
+    setErreur(null);
+    setAction('recalculer');
+    try {
+      await appelApi<BilanCalcul>(`/campaigns/${campagne.id}/compute`, { methode: 'POST' });
+      recharger();
+    } catch (e) {
+      setErreur(messageErreur(e));
     } finally {
       setAction(null);
     }
@@ -135,6 +148,12 @@ export function FicheCampagne() {
           {analyse.enAttente > 0 && ` · ${analyse.enAttente} en attente`}
           {analyse.erreurs > 0 && <span className="envoi-echec"> · {analyse.erreurs} en erreur</span>}
         </dd>
+        <dt>Étoiles</dt>
+        <dd data-testid="etoiles">
+          {etoiles.calcules} segment{etoiles.calcules > 1 ? 's' : ''} noté{etoiles.calcules > 1 ? 's' : ''} · {etoiles.incomplets} incomplet
+          {etoiles.incomplets > 1 ? 's' : ''}
+          {etoiles.aRecalculer && <span className="envoi-echec"> · à recalculer</span>}
+        </dd>
       </dl>
 
       {erreur && (
@@ -157,6 +176,9 @@ export function FicheCampagne() {
             Rouvrir la collecte
           </button>
         )}
+        <button type="button" className={etoiles.aRecalculer ? 'principal' : undefined} onClick={recalculer} disabled={preparee || action !== null}>
+          {action === 'recalculer' ? 'Calcul…' : 'Recalculer les étoiles'}
+        </button>
         <button
           type="button"
           onClick={supprimer}

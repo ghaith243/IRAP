@@ -198,3 +198,50 @@ export interface SegmentDangereux {
   /** Le terme le plus élevé du SRS, et l'attribut qui l'explique. */
   facteur: { type: TypeCollision; cause: string };
 }
+
+/** Kilomètres d'une catégorie d'usagers, par niveau (US-304). */
+export interface StatistiquesCategorie {
+  /** Index 0 à 4 : 1 à 5 étoiles. */
+  kmParEtoiles: [number, number, number, number, number];
+  kmNonApplicable: number;
+  kmIncomplet: number;
+  kmTotal: number;
+  /** Part du linéaire noté (hors « non applicable » et « incomplet ») à 3 étoiles ou plus ; null si rien n'est noté. */
+  part3Plus: number | null;
+}
+
+/** Réponse de GET /campaigns/:id/stats. */
+export interface StatistiquesCampagne {
+  /** Paramètre stats.cible_3_etoiles : 0,75 pour 75 %. */
+  cible: number;
+  categories: Record<CategorieUsagers, StatistiquesCategorie>;
+}
+
+const km = (x: number) => Math.round(x * 1000) / 1000;
+
+/** Pourcentages calculés sur la longueur des segments, pas sur leur nombre (F3.4). */
+export function statistiquesEtoiles(
+  segments: readonly Pick<ProprietesEtoiles, 'pkDebut' | 'pkFin' | 'etoiles'>[],
+): Record<CategorieUsagers, StatistiquesCategorie> {
+  const pour = (categorie: CategorieUsagers): StatistiquesCategorie => {
+    const parEtoiles = [0, 0, 0, 0, 0];
+    let na = 0;
+    let incomplet = 0;
+    for (const s of segments) {
+      const longueur = Math.max(0, s.pkFin - s.pkDebut);
+      const e = s.etoiles === null ? undefined : s.etoiles[categorie];
+      if (e === undefined) incomplet += longueur;
+      else if (e === null) na += longueur;
+      else parEtoiles[e - 1]! += longueur;
+    }
+    const note = parEtoiles.reduce((a, b) => a + b, 0);
+    return {
+      kmParEtoiles: parEtoiles.map(km) as StatistiquesCategorie['kmParEtoiles'],
+      kmNonApplicable: km(na),
+      kmIncomplet: km(incomplet),
+      kmTotal: km(note + na + incomplet),
+      part3Plus: note > 0 ? Math.round(((parEtoiles[2]! + parEtoiles[3]! + parEtoiles[4]!) / note) * 10000) / 10000 : null,
+    };
+  };
+  return { occupants: pour('occupants'), motocyclistes: pour('motocyclistes'), pietons: pour('pietons'), cyclistes: pour('cyclistes') };
+}

@@ -4,6 +4,7 @@ import {
   calculerEtoiles,
   completerAttributs,
   facteurDominant,
+  statistiquesEtoiles,
   tronconDuSegment,
   verifierTroncons,
   vitesseDeCalcul,
@@ -17,6 +18,7 @@ import {
   type ResultatCategorie,
   type Resultats,
   type SegmentDangereux,
+  type StatistiquesCampagne,
   type Terme,
   type Troncon,
 } from '@irap/shared';
@@ -165,4 +167,10 @@ export async function lirePires(campagne: Types.ObjectId, categorie: CategorieUs
     const finales = Object.fromEntries(completerAttributs(s.attributs as AttributSegment[]).map((a) => [a.nom, a.valeurFinale ?? ''])) as Record<CodeAttribut, string>;
     return { id: String(s._id), pkDebut: s.pkDebut, pkFin: s.pkFin, srs: r.srs, etoiles: r.etoiles, facteur: facteurDominant(r.termes, finales) };
   });
+}
+
+/** Part du linéaire à chaque niveau d'étoiles, par catégorie, et la cible de 2030 (F3.4, US-304). */
+export async function lireStatistiques(campagne: Types.ObjectId): Promise<StatistiquesCampagne> {
+  const [carte, parametres] = await Promise.all([lireCarte(campagne), lireValeurs()]);
+  return { cible: parametres['stats.cible_3_etoiles'] as number, categories: statistiquesEtoiles(carte.features.map((f) => f.properties)) };
 }

@@ -2,7 +2,7 @@
  * Campagnes (US-105, US-106) : GET /campaigns, GET /campaigns/:id, POST /campaigns, PATCH /campaigns/:id,
  * PATCH /campaigns/:id/statut, DELETE /campaigns/:id, POST /campaigns/:id/photos (US-109, voir photos.ts)
  * GET /campaigns/:id/photos (US-111), GET /campaigns/:id/segments (US-206), POST /campaigns/:id/compute (US-301)
- * GET /campaigns/:id/stars (US-303) et GET /campaigns/:id/worst (US-305).
+ * GET /campaigns/:id/stars (US-303), GET /campaigns/:id/worst (US-305) et GET /campaigns/:id/stats (US-304).
  */
 import {
   CATEGORIES_USAGERS,
@@ -30,7 +30,7 @@ import { exigerRole } from '../auth/middleware';
 import { repondreErreur } from '../erreurs';
 import { trancher } from '../geo/pk';
 import { Campaign, Photo, Route, Segment, User } from '../models';
-import { calculerCampagne, lireCarte, lireEtatEtoiles, lirePires } from '../etoiles/calcul';
+import { calculerCampagne, lireCarte, lireEtatEtoiles, lirePires, lireStatistiques } from '../etoiles/calcul';
 import { exigerSaCampagne, lireFormulaire, recevoirPhoto } from './photos';
 import { listerSegments } from '../segments/segments';
 import { lirePrecisionMaxM, lireSeuilConfiance } from './reglages';
@@ -46,7 +46,7 @@ import { validerCampagne, type Champs, type DonneesCampagne } from './validation
  *   `?vue=gestion` demande la liste de gestion à un administrateur, même s'il est aussi collecteur.
  *   `?vue=consultation` : toutes les campagnes déjà commencées, pour le valideur et le consultant (US-111). C'est aussi
  *   ce que reçoit par défaut un compte qui n'est ni administrateur ni collecteur.
- * - Photos d'une campagne : valideur et consultant. Segments à contrôler : valideur. Carte des étoiles et segments dangereux : consultant.
+ * - Photos d'une campagne : valideur et consultant. Segments à contrôler : valideur. Carte des étoiles, segments dangereux et statistiques : consultant.
  * - Création, modification, suppression : administrateur.
  * - Changement de statut : voir TRANSITIONS_STATUT (packages/shared) : le collecteur sur ses campagnes, l'administrateur
  *   pour rouvrir une collecte terminée.
@@ -436,6 +436,16 @@ export function routesCampagnes(photosDir: string, surPhotoRecue?: () => void): 
       const campagne = mongoose.isValidObjectId(req.params.id) ? await Campaign.exists({ _id: req.params.id }) : null;
       if (!campagne) return introuvable(res);
       res.json(await lirePires(new mongoose.Types.ObjectId(String(campagne._id)), categorie));
+    } catch (erreur) {
+      next(erreur);
+    }
+  });
+
+  routeur.get('/:id/stats', exigerRole('consultant'), async (req, res, next) => {
+    try {
+      const campagne = mongoose.isValidObjectId(req.params.id) ? await Campaign.exists({ _id: req.params.id }) : null;
+      if (!campagne) return introuvable(res);
+      res.json(await lireStatistiques(new mongoose.Types.ObjectId(String(campagne._id))));
     } catch (erreur) {
       next(erreur);
     }

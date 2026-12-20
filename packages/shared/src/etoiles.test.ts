@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CodeAttribut } from './attributs';
 import type { CategorieUsagers } from './domaine';
-import { calculerEtoiles, facteurDominant, tronconDuSegment, vitesseDeCalcul, type DonneesCalcul } from './etoiles';
+import { calculerEtoiles, facteurDominant, statistiquesEtoiles, tronconDuSegment, vitesseDeCalcul, type DonneesCalcul } from './etoiles';
 import { PARAMETRES_DEFAUT } from './parametres';
 
 /** Premier exemple du cahier des charges : les autres ne donnent que ce qui change. */
@@ -63,6 +63,25 @@ describe('calculerEtoiles', () => {
   it('utilise les paramètres reçus', () => {
     const r = calculerEtoiles({ attributs: ROUTE, vitesseKmh: 90, pietonsPresents: false, cyclistesPresents: false }, { ...PARAMETRES_DEFAUT, 'cf.gravite.occupants': 5 });
     expect(r.occupants).toMatchObject({ srs: 13.4, etoiles: 2 });
+  });
+});
+
+describe('statistiquesEtoiles', () => {
+  const seg = (pkDebut: number, pkFin: number, occupants: number, pietons: number | null) => ({
+    pkDebut,
+    pkFin,
+    etoiles: { occupants, motocyclistes: occupants, pietons, cyclistes: null },
+  });
+
+  it('compte en kilomètres, avec « non applicable » et « incomplet » à part', () => {
+    const s = statistiquesEtoiles([seg(0, 0.1, 3, 1), seg(0.1, 0.3, 2, null), seg(0.3, 0.4, 5, 4), { pkDebut: 0.4, pkFin: 0.5, etoiles: null }]);
+    expect(s.occupants).toEqual({ kmParEtoiles: [0, 0.2, 0.1, 0, 0.1], kmNonApplicable: 0, kmIncomplet: 0.1, kmTotal: 0.5, part3Plus: 0.5 });
+    expect(s.pietons).toEqual({ kmParEtoiles: [0.1, 0, 0, 0.1, 0], kmNonApplicable: 0.2, kmIncomplet: 0.1, kmTotal: 0.5, part3Plus: 0.5 });
+    expect(s.cyclistes.part3Plus).toBeNull();
+  });
+
+  it('un segment long pèse plus qu’un segment court', () => {
+    expect(statistiquesEtoiles([seg(0, 0.3, 4, null), seg(0.3, 0.4, 1, null)]).occupants.part3Plus).toBe(0.75);
   });
 });
 

@@ -1315,3 +1315,65 @@ button.lien {
 .ligne-choisie {
   background: var(--bleu-clair);
 }
+
+/* Statistiques des étoiles (US-304) */
+.statistiques {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.statistiques th,
+.statistiques td {
+  padding: 0.4rem 0.75rem 0.4rem 0;
+  border-bottom: 1px solid var(--bord);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.statistiques th {
+  width: 8rem;
+}
+
+.barre-cellule {
+  width: 50%;
+}
+
+.barre-etoiles {
+  display: flex;
+  height: 1.25rem;
+  overflow: hidden;
+  border: 1px solid var(--bord);
+  border-radius: 4px;
+  background: #fff;
+}
+
+.tranche-incomplete {
+  background: repeating-linear-gradient(135deg, #fff 0 4px, #c9d5e3 4px 8px);
+}
+
+.objectif-atteint {
+  color: #1e7a3c;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.objectif-manque {
+  color: var(--ko);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (max-width: 800px) {
+  .statistiques tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.4rem 0;
+    border-bottom: 1px solid var(--bord);
+  }
+
+  .statistiques th,
+  .statistiques td {
+    width: auto;
+    border-bottom: 0;
+  }
+}

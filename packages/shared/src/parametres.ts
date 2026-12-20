@@ -69,6 +69,9 @@ export const PARAMETRES_DEFAUT = {
   'ia.plan_b.propose': 0.8,
   'ia.plan_b.suggestion': 0.6,
 
+  // Statistiques (F3.4) : part des parcours à 3 étoiles ou plus visée d'ici 2030 (plan mondial de l'ONU)
+  'stats.cible_3_etoiles': 0.75,
+
   // Collecte (décisions de conception)
   'collecte.precision_gps_max_m': 20,
   'collecte.distance_hors_itineraire_m': 30,
@@ -164,6 +167,10 @@ export const GROUPES_PARAMETRES: readonly { titre: string; parametres: Partial<R
     },
   },
   {
+    titre: 'Statistiques',
+    parametres: { 'stats.cible_3_etoiles': 'Part visée à 3 étoiles ou plus d’ici 2030 (0,75 pour 75 %)' },
+  },
+  {
     titre: 'Collecte et risque',
     parametres: {
       'collecte.precision_gps_max_m': 'Précision GPS au-delà de laquelle une position est ignorée (m)',
@@ -204,7 +211,7 @@ export function verifierParametre(cle: CleParametre, valeur: unknown): { valeur:
 
   if (typeof defaut === 'number') {
     if (!estNombre(valeur)) return { erreur: 'Un nombre est attendu' };
-    if (cle.startsWith('ia.')) return valeur > 0 && valeur <= 1 ? { valeur } : { erreur: 'Un nombre entre 0 et 1 est attendu (0,8 pour 80 %)' };
+    if (cle.startsWith('ia.') || cle.startsWith('stats.')) return valeur > 0 && valeur <= 1 ? { valeur } : { erreur: 'Un nombre entre 0 et 1 est attendu (0,8 pour 80 %)' };
     if (cle.endsWith('multiplicateur_visibles')) return valeur >= 1 ? { valeur } : { erreur: 'Le multiplicateur vaut au moins 1' };
     return valeur > 0 ? { valeur } : { erreur: 'Un nombre supérieur à 0 est attendu' };
   }

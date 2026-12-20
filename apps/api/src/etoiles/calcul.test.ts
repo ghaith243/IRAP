@@ -1,5 +1,5 @@
 /** Étoiles par l'API, avec la base (US-301, US-302, US-306). Le calcul lui-même est testé dans packages/shared. */
-import { CODES_ATTRIBUTS, type CarteEtoiles, type SegmentDetail } from '@irap/shared';
+import { CODES_ATTRIBUTS, type CarteEtoiles, type SegmentDangereux, type SegmentDetail } from '@irap/shared';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Campaign, Route, Segment } from '../models';
@@ -106,6 +106,26 @@ describe('GET /campaigns/:id/stars', () => {
       geometry: TRACE,
       properties: { pkDebut: 0.1, pkFin: 0.2, etoiles: { occupants: 3, motocyclistes: 2, pietons: null, cyclistes: null } },
     });
+  });
+});
+
+describe('GET /campaigns/:id/worst', () => {
+  it('segments à 1 ou 2 étoiles, SRS décroissant, avec le facteur qui pèse le plus', async () => {
+    const { api, campagne, valider } = await preparer();
+    const pires = async (categorie: string) => api('get', `/campaigns/${String(campagne._id)}/worst?category=${categorie}`);
+    await valider(0); // occupants 12,4 (3 étoiles), motocyclistes 19,2 (2 étoiles)
+    await valider(1, { separation: 'marquage_efface', accotement: 'absent', intersection: 't_ou_x' }); // occupants 20,2 ; motocyclistes 33,2
+    await valider(2, { glissiere: 'presente', separation: 'terre_plein' });
+
+    const motos = (await pires('motocyclistes')).body as SegmentDangereux[];
+    expect(motos.map(({ pkDebut, srs, etoiles }) => ({ pkDebut, srs, etoiles }))).toEqual([
+      { pkDebut: 0.1, srs: 33.2, etoiles: 1 },
+      { pkDebut: 0, srs: 19.2, etoiles: 2 },
+    ]);
+    expect(motos[0]!.facteur).toEqual({ type: 'sr', cause: 'obstacle à moins de 5 m sans glissière' });
+    expect(((await pires('occupants')).body as SegmentDangereux[]).map((s) => s.srs)).toEqual([20.2]);
+    expect((await pires('pietons')).body).toEqual([]);
+    expect((await pires('camions')).status).toBe(400);
   });
 });
 

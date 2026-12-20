@@ -3,6 +3,7 @@ import {
   CATEGORIES_USAGERS,
   calculerEtoiles,
   completerAttributs,
+  facteurDominant,
   tronconDuSegment,
   verifierTroncons,
   vitesseDeCalcul,
@@ -15,6 +16,7 @@ import {
   type EtatEtoiles,
   type ResultatCategorie,
   type Resultats,
+  type SegmentDangereux,
   type Terme,
   type Troncon,
 } from '@irap/shared';
@@ -150,4 +152,17 @@ export async function lireCarte(campagne: Types.ObjectId): Promise<CarteEtoiles>
       };
     }),
   };
+}
+
+/** Segments à 1 ou 2 étoiles pour une catégorie d'usagers, du plus dangereux au moins dangereux (F3.5, US-305). */
+export async function lirePires(campagne: Types.ObjectId, categorie: CategorieUsagers): Promise<SegmentDangereux[]> {
+  const segments = await Segment.find({ campagne, calculeLe: { $ne: null }, [`resultats.${categorie}.etoiles`]: { $in: [1, 2] } })
+    .sort({ [`resultats.${categorie}.srs`]: -1, numero: 1 })
+    .select(['numero', 'pkDebut', 'pkFin', 'attributs', `resultats.${categorie}`])
+    .lean();
+  return segments.map((s) => {
+    const r = (s.resultats as unknown as Record<CategorieUsagers, { srs: number; etoiles: number; termes: Terme[] }>)[categorie];
+    const finales = Object.fromEntries(completerAttributs(s.attributs as AttributSegment[]).map((a) => [a.nom, a.valeurFinale ?? ''])) as Record<CodeAttribut, string>;
+    return { id: String(s._id), pkDebut: s.pkDebut, pkFin: s.pkFin, srs: r.srs, etoiles: r.etoiles, facteur: facteurDominant(r.termes, finales) };
+  });
 }

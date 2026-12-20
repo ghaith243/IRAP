@@ -243,7 +243,7 @@ Chaque segment validé reçoit un score (SRS) et de 1 à 5 étoiles pour les occ
 - Un segment à cheval sur deux tronçons prend le cas le plus défavorable.
 - Le calcul se fait à chaque validation (le segment et ses voisins). Après un changement de paramètre ou de tronçon, l'administrateur clique sur « Recalculer », dans « Paramètres » ou sur la fiche d'une campagne, qui signale « à recalculer ».
 
-Le consultant voit la route colorée dans « Étoiles » (US-303) : on choisit la catégorie d'usagers, et un clic sur un segment donne sa photo, ses attributs, son calcul et le facteur qui pèse le plus. Gris : non applicable. Pointillé : incomplet.
+Le consultant voit la route colorée dans « Étoiles » (US-303) : on choisit la catégorie d'usagers, et un clic sur un segment donne sa photo, ses attributs, son calcul et le facteur qui pèse le plus. Gris : non applicable. Pointillé : incomplet. Sous la carte, la liste des segments à 1 ou 2 étoiles (US-305), du plus dangereux au moins dangereux, avec leur cause : un clic les montre sur la carte.
 
 ## Paramètres du calcul (US-306)
 

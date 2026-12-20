@@ -1,11 +1,16 @@
-/** Carte des étoiles d'une campagne : chaque segment de 100 m dans la couleur de ses étoiles (F3.3, US-303). */
+/**
+ * Carte des étoiles d'une campagne : chaque segment de 100 m dans la couleur de ses étoiles (F3.3, US-303), et la liste
+ * des segments à 1 ou 2 étoiles (F3.5, US-305).
+ */
 import { CATEGORIES_USAGERS, LIBELLES_CATEGORIE, type CampagneDetail, type CarteEtoiles, type CategorieUsagers } from '@irap/shared';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { appelApi } from '../api';
 import { dateFr } from '../campagnes/libelles';
 import { messageErreur } from '../erreurs';
+import { CentrerSur } from '../etoiles/CentrerSur';
 import { PanneauSegment } from '../etoiles/PanneauSegment';
+import { SegmentsDangereux } from '../etoiles/SegmentsDangereux';
 import { NIVEAUX, compterNiveaux, couleurDe, libelleDe, niveauDe } from '../etoiles/carte';
 import { pk } from '../format';
 import { Carte, type LigneCarte } from '../routes/Carte';
@@ -18,6 +23,9 @@ export function CarteDesEtoiles() {
   const [categorie, setCategorie] = useState<CategorieUsagers>('occupants');
   const [choisi, setChoisi] = useState<string | null>(null);
   const [touteLaRoute, setTouteLaRoute] = useState(false);
+  /** Segment choisi dans la liste : la carte va dessus. `fois` change à chaque clic, même sur le même segment. */
+  const [cible, setCible] = useState<{ id: string; fois: number } | null>(null);
+  const haut = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let actif = true;
@@ -57,6 +65,13 @@ export function CarteDesEtoiles() {
     return touteLaRoute || ids.size === 0 ? lignes : lignes.filter((l) => ids.has(l.cle));
   }, [lignes, notes, touteLaRoute]);
 
+  const montrer = useCallback((segment: string) => {
+    setChoisi(segment);
+    setCible((c) => ({ id: segment, fois: (c?.fois ?? 0) + 1 }));
+    haut.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []);
+  const geometrieCible = carte?.features.find((f) => f.properties.id === cible?.id)?.geometry;
+
   const retour = (
     <p>
       <Link to="/etoiles">← Étoiles des campagnes</Link>
@@ -94,9 +109,11 @@ export function CarteDesEtoiles() {
         ))}
       </div>
 
-      <div className="carte-etoiles">
+      <div className="carte-etoiles" ref={haut}>
         <div>
-          <Carte lignes={lignes} aCadrer={aCadrer} hauteur={480} />
+          <Carte lignes={lignes} aCadrer={aCadrer} hauteur={480}>
+            {cible && geometrieCible && <CentrerSur coordinates={geometrieCible.coordinates} fois={cible.fois} />}
+          </Carte>
           <ul className="legende" data-testid="legende">
             {NIVEAUX.map((n) => (
               <li key={n.niveau}>
@@ -132,6 +149,8 @@ export function CarteDesEtoiles() {
           {choisi ? <PanneauSegment key={choisi} id={choisi} categorie={categorie} /> : <p className="discret">Cliquez sur un segment de la carte pour voir sa photo et son calcul.</p>}
         </div>
       </div>
+
+      <SegmentsDangereux key={categorie} campagne={detail.campagne.id} categorie={categorie} choisi={choisi} montrer={montrer} />
     </section>
   );
 }

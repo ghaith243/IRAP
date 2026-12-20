@@ -8,8 +8,8 @@ describe('elementsVisibles', () => {
     expect(chemins(null)).toEqual(['/test-pwa']);
   });
 
-  it('l’administrateur voit les comptes, les routes et les campagnes, mais pas la collecte', () => {
-    expect(chemins(['administrateur'])).toEqual(['/', '/annotation', '/admin/comptes', '/admin/routes', '/admin/campagnes', '/test-pwa']);
+  it('l’administrateur voit les comptes, les routes, les campagnes et les accidents, mais pas la collecte', () => {
+    expect(chemins(['administrateur'])).toEqual(['/', '/annotation', '/admin/comptes', '/admin/routes', '/admin/campagnes', '/admin/accidents', '/test-pwa']);
   });
 
   it('le collecteur voit la collecte, mais ni les comptes ni les routes', () => {
@@ -27,7 +27,7 @@ describe('elementsVisibles', () => {
   });
 
   it('les rôles se cumulent : un seul rôle en commun suffit', () => {
-    expect(chemins(['collecteur', 'administrateur'])).toEqual(['/', '/collecte', '/annotation', '/admin/comptes', '/admin/routes', '/admin/campagnes', '/test-pwa']);
+    expect(chemins(['collecteur', 'administrateur'])).toEqual(['/', '/collecte', '/annotation', '/admin/comptes', '/admin/routes', '/admin/campagnes', '/admin/accidents', '/test-pwa']);
   });
 
   it('n’affiche pas les écrans hors menu', () => {

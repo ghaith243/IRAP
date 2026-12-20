@@ -1,3 +1,4 @@
+export * from './accidents';
 export * from './annotation';
 export * from './attributs';
 export * from './campagnes';

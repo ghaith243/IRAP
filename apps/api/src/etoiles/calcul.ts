@@ -9,6 +9,8 @@ import {
   type AttributSegment,
   type BilanCalcul,
   type CalculSegment,
+  type CarteEtoiles,
+  type CategorieUsagers,
   type CodeAttribut,
   type EtatEtoiles,
   type ResultatCategorie,
@@ -120,4 +122,32 @@ export async function lireEtatEtoiles(campagne: Types.ObjectId): Promise<EtatEto
     depuis !== undefined &&
     ((route?.updatedAt ?? depuis) > depuis || (await Parametre.exists({ cle: DU_CALCUL, 'historique.le': { $gt: depuis } })) !== null);
   return { calcules, incomplets: total - calcules, aRecalculer: change || (complets && valides > calcules) };
+}
+
+/** Tous les segments de la campagne avec leurs étoiles, en GeoJSON, dans l'ordre des PK (US-303). */
+export async function lireCarte(campagne: Types.ObjectId): Promise<CarteEtoiles> {
+  const segments = await Segment.find({ campagne })
+    .sort({ numero: 1 })
+    .select(['numero', 'pkDebut', 'pkFin', 'geometrie', 'calculeLe', ...CATEGORIES_USAGERS.map((c) => `resultats.${c}.etoiles`)])
+    .lean();
+  return {
+    type: 'FeatureCollection',
+    features: segments.map((s) => {
+      const r = s.resultats as Record<string, { etoiles?: number | null } | null> | null | undefined;
+      return {
+        type: 'Feature',
+        geometry: { type: 'LineString', coordinates: s.geometrie.coordinates as unknown as [number, number][] },
+        properties: {
+          id: String(s._id),
+          numero: s.numero,
+          pkDebut: s.pkDebut,
+          pkFin: s.pkFin,
+          etoiles:
+            r && s.calculeLe
+              ? (Object.fromEntries(CATEGORIES_USAGERS.map((c) => [c, r[c]?.etoiles ?? null])) as Record<CategorieUsagers, number | null>)
+              : null,
+        },
+      };
+    }),
+  };
 }

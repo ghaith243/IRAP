@@ -3,7 +3,7 @@
  * Module pur : il reçoit les attributs, la vitesse et les paramètres, et ne lit pas la base.
  */
 import type { CodeAttribut } from './attributs';
-import type { CategorieUsagers } from './domaine';
+import type { CategorieUsagers, LigneGeoJSON } from './domaine';
 import { etoilesDepuisSrs, valeurTranche, type CleParametre, type Tranche, type ValeurParametre } from './parametres';
 import type { Troncon } from './troncons';
 
@@ -144,4 +144,46 @@ export interface BilanCalcul {
 export interface EtatEtoiles extends BilanCalcul {
   /** Un paramètre ou la route a changé depuis le calcul, ou des segments validés n'ont pas encore d'étoiles. */
   aRecalculer: boolean;
+}
+
+/** Un segment sur la carte des étoiles (US-303). */
+export interface ProprietesEtoiles {
+  id: string;
+  numero: number;
+  pkDebut: number;
+  pkFin: number;
+  /** Étoiles par catégorie (null : non applicable), ou null si le segment est incomplet. */
+  etoiles: Record<CategorieUsagers, number | null> | null;
+}
+
+/** Réponse de GET /campaigns/:id/stars, en GeoJSON : les quatre catégories à la fois, pour en changer sans attendre. */
+export interface CarteEtoiles {
+  type: 'FeatureCollection';
+  features: { type: 'Feature'; geometry: LigneGeoJSON; properties: ProprietesEtoiles }[];
+}
+
+const CAUSES: Record<'obstacle' | 'accotement' | 'separation' | 'intersection' | 'trottoir', Record<string, string>> = {
+  obstacle: { lt_5m: 'obstacle à moins de 5 m sans glissière', ge_5m: 'obstacle à 5 m ou plus sans glissière' },
+  accotement: { large: 'accotement large', etroit: 'accotement étroit', absent: 'accotement absent' },
+  separation: {
+    terre_plein: 'terre-plein central',
+    marquage_visible: 'sens séparés par un simple marquage',
+    marquage_efface: 'marquage central effacé ou absent',
+  },
+  intersection: { aucune: 'aucune intersection', giratoire: 'giratoire', t_ou_x: 'intersection en T ou en X' },
+  trottoir: { present: 'piétons sur le trottoir', absent: 'pas de trottoir' },
+};
+
+/** Ce qui pèse le plus dans le SRS : le terme le plus élevé, dit avec l'attribut de la route qui l'explique (F3.5). */
+export function facteurDominant(termes: readonly Terme[], a: Record<CodeAttribut, string>): { type: TypeCollision; cause: string } {
+  const { type } = termes.reduce((max, t) => (t.score > max.score ? t : max));
+  const cause = {
+    sr: (a.glissiere === 'absente' && CAUSES.obstacle[a.obstacle]) || CAUSES.accotement[a.accotement],
+    cf: CAUSES.separation[a.separation],
+    ci: CAUSES.intersection[a.intersection],
+    pl: CAUSES.trottoir[a.trottoir],
+    cl: CAUSES.accotement[a.accotement],
+    cc: CAUSES.intersection[a.intersection],
+  }[type];
+  return { type, cause: cause ?? LIBELLES_COLLISION[type].toLowerCase() };
 }

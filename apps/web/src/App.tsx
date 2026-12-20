@@ -9,6 +9,7 @@ import { Accueil } from './pages/Accueil';
 import { ChangerMotDePasse } from './pages/ChangerMotDePasse';
 import { Collecte } from './pages/Collecte';
 import { CollecteCampagne } from './pages/CollecteCampagne';
+import { CarteDesEtoiles } from './pages/CarteDesEtoiles';
 import { Connexion } from './pages/Connexion';
 import { MesPhotos } from './pages/MesPhotos';
 import { CampagnesPhotos } from './pages/CampagnesPhotos';
@@ -118,6 +119,10 @@ export function App() {
             <Route element={<RouteRole chemin="/photos" />}>
               <Route path="/photos" element={<CampagnesPhotos />} />
               <Route path="/photos/:id" element={<Visionneuse />} />
+            </Route>
+            <Route element={<RouteRole chemin="/etoiles" />}>
+              <Route path="/etoiles" element={<CampagnesPhotos titre="Étoiles des campagnes" chemin="/etoiles" />} />
+              <Route path="/etoiles/:id" element={<CarteDesEtoiles />} />
             </Route>
             <Route element={<RouteRole chemin="/validation" />}>
               <Route path="/validation" element={<CampagnesPhotos titre="Campagnes à valider" chemin="/validation" />} />

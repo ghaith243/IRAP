@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CodeAttribut } from './attributs';
 import type { CategorieUsagers } from './domaine';
-import { calculerEtoiles, tronconDuSegment, vitesseDeCalcul, type DonneesCalcul } from './etoiles';
+import { calculerEtoiles, facteurDominant, tronconDuSegment, vitesseDeCalcul, type DonneesCalcul } from './etoiles';
 import { PARAMETRES_DEFAUT } from './parametres';
 
 /** Premier exemple du cahier des charges : les autres ne donnent que ce qui change. */
@@ -63,6 +63,26 @@ describe('calculerEtoiles', () => {
   it('utilise les paramètres reçus', () => {
     const r = calculerEtoiles({ attributs: ROUTE, vitesseKmh: 90, pietonsPresents: false, cyclistesPresents: false }, { ...PARAMETRES_DEFAUT, 'cf.gravite.occupants': 5 });
     expect(r.occupants).toMatchObject({ srs: 13.4, etoiles: 2 });
+  });
+});
+
+describe('facteurDominant', () => {
+  const dominant = (attributs: Partial<Record<CodeAttribut, string>>, categorie: CategorieUsagers) => {
+    const a = { ...ROUTE, ...attributs };
+    const r = calculer(attributs, 90)[categorie];
+    return r.statut === 'calcule' ? facteurDominant(r.termes, a) : null;
+  };
+
+  it('dit en clair ce qui pèse le plus', () => {
+    expect(dominant({}, 'occupants')).toEqual({ type: 'sr', cause: 'obstacle à moins de 5 m sans glissière' });
+    expect(dominant({ glissiere: 'presente', accotement: 'large', separation: 'marquage_efface' }, 'occupants')).toEqual({ type: 'cf', cause: 'marquage central effacé ou absent' });
+    expect(dominant({ obstacle: 'aucun', separation: 'terre_plein', intersection: 't_ou_x' }, 'motocyclistes')).toEqual({ type: 'ci', cause: 'intersection en T ou en X' });
+    expect(dominant({}, 'pietons')).toEqual({ type: 'pl', cause: 'pas de trottoir' });
+    expect(dominant({ accotement: 'absent' }, 'cyclistes')).toEqual({ type: 'cl', cause: 'accotement absent' });
+  });
+
+  it('avec une glissière, l’obstacle derrière elle n’est pas mis en cause', () => {
+    expect(dominant({ glissiere: 'presente', separation: 'terre_plein' }, 'occupants')).toEqual({ type: 'sr', cause: 'accotement étroit' });
   });
 });
 

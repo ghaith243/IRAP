@@ -14,6 +14,7 @@ export interface LigneCarte {
   infobulle?: string;
   /** Ligne pleine ou pointillée. */
   pointille?: boolean;
+  surClic?: () => void;
 }
 
 const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors';
@@ -21,7 +22,7 @@ const CENTRE_MEDENINE: LatLngTuple = [33.35, 10.5];
 
 const versLatLng = (c: readonly number[]): LatLngTuple => [c[1]!, c[0]!];
 
-/** Cadre la carte sur l'ensemble des lignes à chaque fois que leur étendue change. */
+/** Cadre la carte sur ces points à chaque fois que leur étendue change. */
 function Cadrage({ limites, cle }: { limites: LatLngBoundsExpression | null; cle: string }) {
   const carte = useMap();
   useEffect(() => {
@@ -32,8 +33,16 @@ function Cadrage({ limites, cle }: { limites: LatLngBoundsExpression | null; cle
   return null;
 }
 
-export function Carte({ lignes, hauteur = 360, children }: { lignes: LigneCarte[]; hauteur?: number; children?: ReactNode }) {
-  const points = lignes.flatMap((l) => l.coordinates.map(versLatLng));
+interface PropsCarte {
+  lignes: LigneCarte[];
+  /** Lignes à cadrer ; par défaut, toutes. */
+  aCadrer?: LigneCarte[];
+  hauteur?: number;
+  children?: ReactNode;
+}
+
+export function Carte({ lignes, aCadrer = lignes, hauteur = 360, children }: PropsCarte) {
+  const points = aCadrer.flatMap((l) => l.coordinates.map(versLatLng));
   const limites: LatLngBoundsExpression | null = points.length > 0 ? points : null;
   const cle = points.length === 0 ? 'vide' : `${points.length}|${points[0]!.join(',')}|${points.at(-1)!.join(',')}`;
 
@@ -45,6 +54,7 @@ export function Carte({ lignes, hauteur = 360, children }: { lignes: LigneCarte[
           key={l.cle}
           positions={l.coordinates.map(versLatLng)}
           pathOptions={{ color: l.couleur, weight: l.epaisseur ?? 4, opacity: 0.9, dashArray: l.pointille ? '6 8' : undefined }}
+          eventHandlers={l.surClic && { click: l.surClic }}
         >
           {l.infobulle && <Tooltip sticky>{l.infobulle}</Tooltip>}
         </Polyline>

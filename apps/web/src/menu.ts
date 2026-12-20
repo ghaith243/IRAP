@@ -29,6 +29,8 @@ export const ELEMENTS_MENU: readonly ElementMenu[] = [
   { chemin: '/collecte', libelle: 'Collecte', roles: ['collecteur'] },
   // Couvre aussi /photos/:id (carte et visionneuse d'une campagne, US-111).
   { chemin: '/photos', libelle: 'Photos', roles: ['valideur', 'consultant'] },
+  // Couvre aussi /etoiles/:id (carte des étoiles d'une campagne, US-303).
+  { chemin: '/etoiles', libelle: 'Étoiles', roles: ['consultant'] },
   // Couvre aussi /validation/:id (photo et 8 attributs d'un segment, US-206).
   { chemin: '/validation', libelle: 'Validation', roles: ['valideur'] },
   // Images d'entraînement de l'IA (IA-201) : le valideur annote, l'administrateur suit l'avancement et exporte.

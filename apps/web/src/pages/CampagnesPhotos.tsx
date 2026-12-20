@@ -1,4 +1,4 @@
-/** Campagnes commencées : on en choisit une pour parcourir ses photos (US-111) ou valider ses segments (US-206). */
+/** Campagnes commencées : on en choisit une pour parcourir ses photos (US-111), valider ses segments (US-206) ou voir ses étoiles (US-303). */
 import type { CampagneGestion } from '@irap/shared';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';

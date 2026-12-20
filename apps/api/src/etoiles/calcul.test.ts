@@ -1,5 +1,5 @@
 /** Étoiles par l'API, avec la base (US-301, US-302, US-306). Le calcul lui-même est testé dans packages/shared. */
-import { CODES_ATTRIBUTS, type SegmentDetail } from '@irap/shared';
+import { CODES_ATTRIBUTS, type CarteEtoiles, type SegmentDetail } from '@irap/shared';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Campaign, Route, Segment } from '../models';
@@ -19,7 +19,7 @@ const EXEMPLE: Record<string, string> = {
 
 async function preparer({ finTroncon = 1 } = {}) {
   const app = nouvelleApp();
-  const { compte, cookie } = await connecterAvec(app, ['valideur', 'administrateur']);
+  const { compte, cookie } = await connecterAvec(app, ['valideur', 'administrateur', 'consultant']);
   const route = await Route.create({
     nom: 'RN1', classe: 'RN', pkDebut: 0, pkFin: 1, trace: TRACE,
     troncons: [{ pkDebut: 0, pkFin: finTroncon, vitesseLimite: 90, pietonsAttendus: false, cyclistesAttendus: false }],
@@ -90,6 +90,22 @@ describe('à la validation', () => {
     const { valider } = await preparer({ finTroncon: 0.1 });
     expect((await valider(0)).calcul).not.toBeNull();
     expect(await valider(1)).toMatchObject({ statut: 'valide', calcul: null });
+  });
+});
+
+describe('GET /campaigns/:id/stars', () => {
+  it('donne tous les segments en GeoJSON : étoiles par catégorie, « non applicable » et « incomplet »', async () => {
+    const { api, campagne, valider } = await preparer();
+    await valider(1);
+    const carte = (await api('get', `/campaigns/${String(campagne._id)}/stars`)).body as CarteEtoiles;
+    expect(carte.type).toBe('FeatureCollection');
+    expect(carte.features.map((f) => f.properties.numero)).toEqual([0, 1, 2, 3]);
+    expect(carte.features[0]!.properties.etoiles).toBeNull();
+    expect(carte.features[1]).toMatchObject({
+      type: 'Feature',
+      geometry: TRACE,
+      properties: { pkDebut: 0.1, pkFin: 0.2, etoiles: { occupants: 3, motocyclistes: 2, pietons: null, cyclistes: null } },
+    });
   });
 });
 

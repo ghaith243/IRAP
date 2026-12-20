@@ -1274,3 +1274,29 @@ button[aria-pressed='true'] {
   flex-basis: 100%;
   margin: 0;
 }
+
+/* Carte des étoiles (US-303) */
+.carte-etoiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.carte-etoiles h2 {
+  margin: 0.75rem 0 0;
+}
+
+.choix-categorie {
+  flex-wrap: wrap;
+}
+
+.ligne-infos {
+  display: contents;
+}
+
+@media (max-width: 800px) {
+  .carte-etoiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

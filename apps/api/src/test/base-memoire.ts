@@ -8,8 +8,23 @@ export const DELAI_DEMARRAGE_MS = 300_000;
 
 let serveur: MongoMemoryServer | undefined;
 
+/**
+ * Les fichiers de test démarrent chacun leur MongoDB, en même temps : deux d'entre eux choisissent parfois le même port
+ * libre, et le second échoue (« Port already in use »). Il recommence alors avec un autre port.
+ */
+const ESSAIS_MAX = 4;
+
+async function creerServeur(essai = 1): Promise<MongoMemoryServer> {
+  try {
+    return await MongoMemoryServer.create({ binary: { version: VERSION_MONGODB } });
+  } catch (erreur) {
+    if (essai >= ESSAIS_MAX || !/already in use/i.test((erreur as Error).message)) throw erreur;
+    return creerServeur(essai + 1);
+  }
+}
+
 export async function demarrerBaseDeTest(): Promise<void> {
-  serveur = await MongoMemoryServer.create({ binary: { version: VERSION_MONGODB } });
+  serveur = await creerServeur();
   await mongoose.connect(serveur.getUri('irap-test'));
 }
 

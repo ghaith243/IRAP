@@ -243,6 +243,8 @@ Chaque segment validé reçoit un score (SRS) et de 1 à 5 étoiles pour les occ
 - Un segment à cheval sur deux tronçons prend le cas le plus défavorable.
 - Le calcul se fait à chaque validation (le segment et ses voisins). Après un changement de paramètre ou de tronçon, l'administrateur clique sur « Recalculer », dans « Paramètres » ou sur la fiche d'une campagne, qui signale « à recalculer ».
 
+Le consultant voit la route colorée dans « Étoiles » (US-303) : on choisit la catégorie d'usagers, et un clic sur un segment donne sa photo, ses attributs, son calcul et le facteur qui pèse le plus. Gris : non applicable. Pointillé : incomplet.
+
 ## Paramètres du calcul (US-306)
 
 Les facteurs, les bandes d'étoiles et les seuils du cahier des charges (§3.2 et §3.3) sont en base, et l'administrateur les modifie dans « Paramètres ». Leurs valeurs d'origine sont dans `packages/shared/src/parametres.ts`. `npm run seed` les crée sans jamais écraser une valeur modifiée. Chaque changement garde l'ancienne valeur, la nouvelle, l'auteur et la date. Une valeur impossible (bornes dans le désordre, facteur négatif) est refusée.

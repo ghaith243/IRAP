@@ -17,7 +17,7 @@ describe('elementsVisibles', () => {
   });
 
   it('le valideur et le consultant voient les photos des campagnes (US-111)', () => {
-    expect(chemins(['consultant'])).toEqual(['/', '/photos', '/test-pwa']);
+    expect(chemins(['consultant'])).toEqual(['/', '/photos', '/etoiles', '/test-pwa']);
     expect(chemins(['valideur'])).toContain('/photos');
   });
 

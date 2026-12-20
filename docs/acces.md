@@ -46,6 +46,7 @@ Cacher un lien du menu ne protège rien : l'API refuse (403) et la page aussi.
 | `GET /users`, `POST /users`, `PATCH /users/:id` | administrateur |
 | `GET /campaigns`, `GET /campaigns/:id` | tout utilisateur connecté, filtré selon le rôle (voir ci-dessous) |
 | `GET /campaigns/:id/photos`, `GET /photos/:id/file` | valideur ou consultant |
+| `GET /campaigns/:id/stars` (carte des étoiles) | consultant |
 | `POST /campaigns/:id/compute` (recalculer les étoiles) | administrateur |
 | `GET /segments/:id` | valideur ou consultant |
 | `GET /campaigns/:id/segments`, `PUT /segments/:id/attributes` | valideur |
@@ -66,6 +67,7 @@ Cacher un lien du menu ne protège rien : l'API refuse (403) et la page aussi.
 | `/admin/routes`, `/admin/routes/nouvelle`, `/admin/routes/:id` | administrateur |
 | `/collecte`, `/collecte/:id`, `/collecte/:id/photos` (« Mes photos ») | collecteur seulement |
 | `/photos`, `/photos/:id` (carte et visionneuse) | valideur ou consultant |
+| `/etoiles`, `/etoiles/:id` (carte des étoiles) | consultant |
 | `/validation`, `/validation/:id` (photo et 8 attributs d'un segment) | valideur |
 | `/annotation` (images d'entraînement) | valideur (annote) ou administrateur (avancement et export) |
 | `/admin/campagnes`, `/admin/campagnes/nouvelle`, `/admin/campagnes/:id` | administrateur |

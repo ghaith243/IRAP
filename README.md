@@ -233,6 +233,10 @@ Dans « Accidents » (rôle `administrateur`), on saisit un accident à la main 
 - Même date, même route, même PK et même gravité : c'est un doublon, il est refusé. Réimporter un fichier corrigé n'ajoute donc que les lignes manquantes.
 - Des données inventées pour la démo se cochent « fictives » à l'import : elles sont signalées partout.
 
+## Paramètres du calcul (US-306)
+
+Les facteurs, les bandes d'étoiles et les seuils du cahier des charges (§3.2 et §3.3) sont en base, et l'administrateur les modifie dans « Paramètres ». Leurs valeurs d'origine sont dans `packages/shared/src/parametres.ts`. `npm run seed` les crée sans jamais écraser une valeur modifiée. Chaque changement garde l'ancienne valeur, la nouvelle, l'auteur et la date. Une valeur impossible (bornes dans le désordre, facteur négatif) est refusée.
+
 ## Structure du dépôt
 
 ```

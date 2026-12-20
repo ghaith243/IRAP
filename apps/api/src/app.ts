@@ -8,6 +8,7 @@ import { routesCampagnes } from './campagnes/routes';
 import { config } from './config';
 import { baseConnectee } from './db';
 import { repondreErreur } from './erreurs';
+import { routesParametres } from './parametres/routes';
 import { routesPhotos } from './photos/routes';
 import { routesSegments } from './segments/routes';
 import { routesUtilisateurs } from './utilisateurs/routes';
@@ -98,6 +99,9 @@ export function createApp(auth: ConfigAuth, deps: Dependances = { verifierIA }) 
 
   // Accidents (US-401, US-402) : saisie et import CSV.
   api.use('/accidents', exigerBase, exigerConnexion(auth), exigerRole('administrateur'), routesAccidents());
+
+  // Paramètres du calcul (US-306), avec historique.
+  api.use('/parameters', exigerBase, exigerConnexion(auth), exigerRole('administrateur'), routesParametres());
 
   app.use('/api/v1', api);
 

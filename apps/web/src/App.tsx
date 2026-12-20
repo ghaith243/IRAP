@@ -22,6 +22,7 @@ import { FicheCampagne } from './pages/admin/FicheCampagne';
 import { FicheRoute } from './pages/admin/FicheRoute';
 import { NouvelleCampagne } from './pages/admin/NouvelleCampagne';
 import { NouvelleRoute } from './pages/admin/NouvelleRoute';
+import { Parametres } from './pages/admin/Parametres';
 import { Routes as PageRoutes } from './pages/admin/Routes';
 
 function Entete() {
@@ -110,6 +111,9 @@ export function App() {
             </Route>
             <Route element={<RouteRole chemin="/admin/accidents" />}>
               <Route path="/admin/accidents" element={<Accidents />} />
+            </Route>
+            <Route element={<RouteRole chemin="/admin/parametres" />}>
+              <Route path="/admin/parametres" element={<Parametres />} />
             </Route>
             <Route element={<RouteRole chemin="/photos" />}>
               <Route path="/photos" element={<CampagnesPhotos />} />

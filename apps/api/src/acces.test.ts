@@ -168,6 +168,9 @@ const ACCES: LigneAcces[] = [
   },
   { methode: 'POST', chemin: '/accidents/import', acces: ADMIN, corps: () => ({ csv: 'date;route;pk;gravite;usager\n31/01/2025;RN-acces;0,2;deces;pieton' }) },
   { methode: 'DELETE', chemin: '/accidents/:id', acces: ADMIN, appel: (c) => `/accidents/${c.idAccident}`, succes: 204 },
+  // Paramètres du calcul (US-306).
+  { methode: 'GET', chemin: '/parameters', acces: ADMIN },
+  { methode: 'PATCH', chemin: '/parameters/:key', acces: ADMIN, appel: () => '/parameters/cf.gravite.occupants', corps: () => ({ valeur: 5 }) },
   { methode: 'DELETE', chemin: '/campaigns/:id', acces: ADMIN, appel: (c) => `/campaigns/${c.idCampagne}`, succes: 204 },
   { methode: 'GET', chemin: '/users', acces: ADMIN },
   {

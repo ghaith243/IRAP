@@ -95,3 +95,139 @@ export function etoilesDepuisSrs(bornes: readonly number[], srs: number): number
   }
   return etoiles;
 }
+
+/** Valeur d'un paramètre : un nombre, un facteur par valeur d'attribut, des tranches de vitesse ou 4 bornes d'étoiles. */
+export type ValeurParametre = number | Record<string, number> | readonly Tranche[] | readonly number[];
+
+export const CLES_PARAMETRES = Object.keys(PARAMETRES_DEFAUT) as CleParametre[];
+export const estCleParametre = (cle: string): cle is CleParametre => Object.hasOwn(PARAMETRES_DEFAUT, cle);
+
+/** Nom de chaque paramètre à l'écran, rangé par groupe (US-306). */
+export const GROUPES_PARAMETRES: readonly { titre: string; parametres: Partial<Record<CleParametre, string>> }[] = [
+  {
+    titre: 'Sortie de route',
+    parametres: {
+      'sr.probabilite': 'Probabilité, selon l’accotement',
+      'sr.gravite.occupants': 'Gravité pour les occupants, selon l’obstacle',
+      'sr.gravite.motocyclistes': 'Gravité pour les motocyclistes, selon l’obstacle',
+    },
+  },
+  {
+    titre: 'Collision frontale',
+    parametres: {
+      'cf.probabilite': 'Probabilité, selon la séparation des deux sens',
+      'cf.gravite.occupants': 'Gravité pour les occupants',
+      'cf.gravite.motocyclistes': 'Gravité pour les motocyclistes',
+    },
+  },
+  {
+    titre: 'Collision en intersection',
+    parametres: {
+      'ci.probabilite': 'Probabilité, selon l’intersection',
+      'ci.gravite.occupants': 'Gravité pour les occupants',
+      'ci.gravite.motocyclistes': 'Gravité pour les motocyclistes',
+    },
+  },
+  { titre: 'Vitesse', parametres: { 'vitesse.facteur': 'Facteur de vitesse, occupants et motocyclistes' } },
+  {
+    titre: 'Piétons',
+    parametres: {
+      'pl.probabilite': 'Probabilité, selon le trottoir',
+      'pl.multiplicateur_visibles': 'Multiplicateur si des piétons sont visibles',
+      'pl.gravite': 'Gravité, selon la vitesse',
+    },
+  },
+  {
+    titre: 'Cyclistes',
+    parametres: {
+      'cl.probabilite': 'Probabilité le long de la route, selon l’accotement',
+      'cl.multiplicateur_visibles': 'Multiplicateur si des cyclistes sont visibles',
+      'cc.probabilite': 'Probabilité en intersection',
+      'cycliste.gravite': 'Gravité, selon la vitesse',
+    },
+  },
+  {
+    titre: 'Bandes d’étoiles',
+    parametres: {
+      'bandes.occupants': 'Occupants',
+      'bandes.motocyclistes': 'Motocyclistes',
+      'bandes.pietons': 'Piétons',
+      'bandes.cyclistes': 'Cyclistes',
+    },
+  },
+  {
+    titre: 'Intelligence artificielle',
+    parametres: {
+      'ia.seuil_confiance': 'Confiance sous laquelle une proposition est « à contrôler »',
+      'ia.plan_b.propose': 'Plan B : précision à partir de laquelle l’IA propose',
+      'ia.plan_b.suggestion': 'Plan B : précision à partir de laquelle l’IA suggère',
+    },
+  },
+  {
+    titre: 'Collecte et risque',
+    parametres: {
+      'collecte.precision_gps_max_m': 'Précision GPS au-delà de laquelle une position est ignorée (m)',
+      'collecte.distance_hors_itineraire_m': 'Distance au tracé d’une photo « hors itinéraire » (m)',
+      'risque.longueur_section_km': 'Longueur d’une section d’analyse (km)',
+    },
+  },
+];
+
+export interface ChangementParametre {
+  ancienneValeur: ValeurParametre;
+  nouvelleValeur: ValeurParametre;
+  /** Nom de l'administrateur, null si son compte n'existe plus. */
+  auteur: string | null;
+  le: string;
+}
+
+/** Un paramètre dans GET /parameters et dans la réponse de PATCH /parameters/:key. */
+export interface ParametreLu {
+  cle: CleParametre;
+  valeur: ValeurParametre;
+  /** Valeur du cahier des charges, pour y revenir. */
+  defaut: ValeurParametre;
+  /** Du plus récent au plus ancien. */
+  historique: ChangementParametre[];
+}
+
+const estNombre = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+const croissant = (xs: readonly number[]) => xs.every((x, i) => i === 0 || x > xs[i - 1]!);
+const estListe = (x: unknown): x is readonly unknown[] => Array.isArray(x);
+
+/**
+ * Contrôle une nouvelle valeur : elle doit avoir la même forme que la valeur d'origine, sinon le calcul des étoiles
+ * planterait ou donnerait un résultat absurde. Renvoie la valeur nettoyée, ou l'erreur en clair.
+ */
+export function verifierParametre(cle: CleParametre, valeur: unknown): { valeur: ValeurParametre } | { erreur: string } {
+  const defaut: ValeurParametre = PARAMETRES_DEFAUT[cle];
+
+  if (typeof defaut === 'number') {
+    if (!estNombre(valeur)) return { erreur: 'Un nombre est attendu' };
+    if (cle.startsWith('ia.')) return valeur > 0 && valeur <= 1 ? { valeur } : { erreur: 'Un nombre entre 0 et 1 est attendu (0,8 pour 80 %)' };
+    if (cle.endsWith('multiplicateur_visibles')) return valeur >= 1 ? { valeur } : { erreur: 'Le multiplicateur vaut au moins 1' };
+    return valeur > 0 ? { valeur } : { erreur: 'Un nombre supérieur à 0 est attendu' };
+  }
+
+  if (cle.startsWith('bandes.')) {
+    if (!estListe(valeur) || valeur.length !== 4 || !valeur.every(estNombre)) return { erreur: 'Quatre nombres sont attendus' };
+    return valeur[0]! > 0 && croissant(valeur) ? { valeur: [...valeur] } : { erreur: 'Les bornes doivent être supérieures à 0 et de plus en plus grandes' };
+  }
+
+  if (estListe(defaut)) {
+    if (!estListe(valeur) || valeur.length !== defaut.length) return { erreur: `${defaut.length} tranches de vitesse sont attendues` };
+    const tranches = valeur.map((t) => (t && typeof t === 'object' ? { max: (t as Tranche).max, valeur: (t as Tranche).valeur } : { max: 0, valeur: NaN }));
+    if (!tranches.every((t) => estNombre(t.valeur) && t.valeur >= 0)) return { erreur: 'Chaque tranche a un facteur supérieur ou égal à 0' };
+    const bornes = tranches.slice(0, -1).map((t) => t.max);
+    if (tranches.at(-1)!.max !== null || !bornes.every(estNombre)) return { erreur: 'Chaque tranche a une vitesse, sauf la dernière' };
+    return bornes[0]! > 0 && croissant(bornes) ? { valeur: tranches } : { erreur: 'Les vitesses doivent être supérieures à 0 et de plus en plus grandes' };
+  }
+
+  const recus = (valeur && typeof valeur === 'object' ? valeur : {}) as Record<string, unknown>;
+  const noms = Object.keys(defaut);
+  if (Object.keys(recus).length !== noms.length || !noms.every((n) => estNombre(recus[n]) && recus[n] >= 0)) {
+    return { erreur: `Un nombre supérieur ou égal à 0 est attendu pour : ${noms.join(', ')}` };
+  }
+  // Toujours dans le même ordre : deux valeurs égales s'écrivent pareil.
+  return { valeur: Object.fromEntries(noms.map((n) => [n, recus[n] as number])) };
+}

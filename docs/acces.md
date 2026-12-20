@@ -52,6 +52,7 @@ Cacher un lien du menu ne protège rien : l'API refuse (403) et la page aussi.
 | `GET /annotation/avancement` | valideur ou administrateur |
 | `GET /annotation/export.csv` | administrateur |
 | `GET /accidents`, `POST /accidents`, `POST /accidents/import`, `DELETE /accidents/:id` | administrateur |
+| `GET /parameters`, `PATCH /parameters/:key` | administrateur |
 | `POST /campaigns`, `PATCH /campaigns/:id`, `DELETE /campaigns/:id` | administrateur |
 | `POST /campaigns/:id/photos` | collecteur (ses campagnes `en_cours` ou `terminee`) |
 | `PATCH /campaigns/:id/statut` | collecteur (ses campagnes) ou administrateur, selon la transition (voir ci-dessous) |
@@ -68,6 +69,7 @@ Cacher un lien du menu ne protège rien : l'API refuse (403) et la page aussi.
 | `/annotation` (images d'entraînement) | valideur (annote) ou administrateur (avancement et export) |
 | `/admin/campagnes`, `/admin/campagnes/nouvelle`, `/admin/campagnes/:id` | administrateur |
 | `/admin/accidents` (saisie et import CSV) | administrateur |
+| `/admin/parametres` (facteurs, bandes d'étoiles et seuils) | administrateur |
 | `/test-pwa` | public (page de test de la caméra et du GPS sur téléphone, TS-03) |
 
 Page d'arrivée après la connexion (`pageAccueilPour`, dans `menu.ts`) : tout compte qui a le rôle collecteur → `/collecte` (même s'il est aussi administrateur) ; administrateur sans ce rôle → `/admin/comptes` ; valideur ou consultant → `/photos` ; les autres → `/`. Si le mot de passe est temporaire, c'est `/mot-de-passe` d'abord. Une page demandée avant la connexion garde la priorité.

@@ -40,6 +40,8 @@ export const ELEMENTS_MENU: readonly ElementMenu[] = [
   { chemin: '/admin/campagnes', libelle: 'Campagnes', roles: ['administrateur'] },
   // Saisie et import CSV (US-401, US-402).
   { chemin: '/admin/accidents', libelle: 'Accidents', roles: ['administrateur'] },
+  // Facteurs, bandes d'étoiles et seuils (US-306).
+  { chemin: '/admin/parametres', libelle: 'Paramètres', roles: ['administrateur'] },
   { chemin: '/test-pwa', libelle: 'Test PWA', publique: true },
   { chemin: '/mot-de-passe', libelle: 'Mot de passe', horsMenu: true },
 ];

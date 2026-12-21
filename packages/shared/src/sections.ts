@@ -89,6 +89,8 @@ export interface SectionsRoute {
   sections: SectionCarte[];
   /** Bornes des niveaux utilisées (paramètres niveaux.densite et niveaux.risque_trafic). */
   bornes: { densite: number[]; risqueTrafic: number[] };
+  /** Données du jeu fictif utilisées (US-412) : à signaler partout où elles servent. */
+  fictif: { accidents: number; trafic: boolean };
   /** Sections sans TMJA utilisable : elles n'ont que la densité (F4.6). */
   sansTmja: number;
   /** Accidents dont le PK sort de la route (ne devrait pas arriver : la route ne peut pas être raccourcie). */

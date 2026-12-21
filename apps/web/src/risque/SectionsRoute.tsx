@@ -125,6 +125,18 @@ export function SectionsRoute({ route }: { route: { id: string } }) {
           {erreur}
         </p>
       )}
+      {(donnees.fictif.accidents > 0 || donnees.fictif.trafic) && (
+        <p className="avertissement bandeau-fictif" role="status">
+          <span className="badge badge-demo">Jeu fictif</span>{' '}
+          {[
+            donnees.fictif.accidents > 0 && (donnees.fictif.accidents > 1 ? `${donnees.fictif.accidents} accidents de la période sont fictifs` : '1 accident de la période est fictif'),
+            donnees.fictif.trafic && 'des TMJA de cette route sont fictifs',
+          ]
+            .filter(Boolean)
+            .join(' ; ')}
+          {' '}: données inventées pour la démonstration, pas celles de l'ONSR.
+        </p>
+      )}
       {donnees.avertissement && (
         <p className="avertissement" role="status">
           ⚠ {donnees.avertissement}

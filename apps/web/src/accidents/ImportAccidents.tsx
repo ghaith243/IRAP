@@ -41,6 +41,8 @@ export function ImportAccidents({ surImport }: { surImport: () => void }) {
     const lu = await lireFichierCsv(f);
     if ('erreur' in lu) return setErreur(lu.erreur);
     setFichier({ nom: f.name, csv: lu.csv });
+    // Le fichier du jeu fictif (npm run jeu-fictif, US-412) : la case est cochée d'avance, pour ne pas l'oublier.
+    setFictif(/fictif/i.test(f.name));
     await envoyer(lu.csv, true);
   };
 

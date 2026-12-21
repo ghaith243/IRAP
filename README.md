@@ -233,6 +233,15 @@ Dans « Accidents » (rôle `administrateur`), on saisit un accident à la main 
 - Même date, même route, même PK et même gravité : c'est un doublon, il est refusé. Réimporter un fichier corrigé n'ajoute donc que les lignes manquantes.
 - Des données inventées pour la démo se cochent « fictives » à l'import : elles sont signalées partout.
 
+## Trafic (TMJA, US-403)
+
+Sur la fiche d'une route (rôle `administrateur`), la section « Trafic (TMJA) » enregistre le nombre moyen de véhicules par jour avec son année de mesure, pour toute la route ou pour une portion (PK de début et de fin).
+
+- TMJA : nombre entier plus grand que 0. Année obligatoire. Plusieurs années possibles ; une seule mesure par route, portion et année.
+- Pour une section et une période d'analyse, le TMJA retenu (`tmjaRetenu`, `packages/shared/src/trafic.ts`) est celui d'une portion qui couvre le milieu de la section, sinon celui de toute la route ; parmi eux, le plus récent dans la période, sinon le plus proche.
+- Sans TMJA, seule la densité d'accidents sera calculée (F4.6).
+- Une route ne peut pas être raccourcie si une portion de TMJA en sortirait ; supprimer la route supprime ses mesures.
+
 ## Étoiles (US-301, US-302)
 
 Chaque segment validé reçoit un score (SRS) et de 1 à 5 étoiles pour les occupants, les motocyclistes, les piétons et les cyclistes. Le calcul est un module pur, `packages/shared/src/etoiles.ts`, testé avec les dix exemples du cahier des charges.

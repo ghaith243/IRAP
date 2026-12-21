@@ -54,6 +54,7 @@ Cacher un lien du menu ne protège rien : l'API refuse (403) et la page aussi.
 | `GET /annotation/avancement` | valideur ou administrateur |
 | `GET /annotation/export.csv` | administrateur |
 | `GET /accidents`, `POST /accidents`, `POST /accidents/import`, `DELETE /accidents/:id` | administrateur |
+| `GET /traffic`, `POST /traffic`, `DELETE /traffic/:id` (TMJA) | administrateur |
 | `GET /parameters`, `PATCH /parameters/:key` | administrateur |
 | `POST /campaigns`, `PATCH /campaigns/:id`, `DELETE /campaigns/:id` | administrateur |
 | `POST /campaigns/:id/photos` | collecteur (ses campagnes `en_cours` ou `terminee`) |

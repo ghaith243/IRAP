@@ -1,7 +1,8 @@
 /** GET /routes/:id/sections avec la base (US-404 à US-406). */
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { Accident, Route, Trafic } from '../models';
+import mongoose from 'mongoose';
+import { Accident, Campaign, Route, Segment, Trafic } from '../models';
 import { connecterAvec, nouvelleApp } from '../test/aides';
 import { DELAI_DEMARRAGE_MS, arreterBaseDeTest, demarrerBaseDeTest, viderBase } from '../test/base-memoire';
 
@@ -229,5 +230,61 @@ describe('jeu fictif signalé (US-412)', () => {
     expect((await lire('?debut=2019&fin=2019')).fictif).toEqual({ accidents: 1, trafic: false });
     await Trafic.create({ route: route._id, tmja: 5000, annee: 2019, source: 'fictif' });
     expect((await lire('')).fictif.trafic).toBe(true);
+  });
+});
+
+describe('étoiles des sections, pour le croisement (US-410)', () => {
+  it('prend la campagne la plus récente qui a des étoiles ; une section est « 1 ou 2 étoiles » si plus de la moitié l’est', async () => {
+    const app = nouvelleApp();
+    const { cookie } = await connecterAvec(app, ['consultant']);
+    const route = await Route.create({
+      nom: 'RN1',
+      classe: 'RN',
+      pkDebut: 0,
+      pkFin: 2,
+      trace: {
+        type: 'LineString',
+        coordinates: [
+          [10.5, 33.3],
+          [10.5, 33.317986],
+        ],
+      },
+    });
+    const collecteur = new mongoose.Types.ObjectId();
+    const ancienne = await Campaign.create({ route: route._id, sens: 'aller', date: new Date('2025-01-01'), collecteur });
+    const recente = await Campaign.create({ route: route._id, sens: 'aller', date: new Date('2026-06-01'), collecteur });
+    const sansEtoiles = await Campaign.create({ route: route._id, sens: 'aller', date: new Date('2026-12-01'), collecteur });
+    const segment = (campagne: unknown, numero: number, etoiles: number | null) => ({
+      campagne,
+      numero,
+      pkDebut: numero / 10,
+      pkFin: (numero + 1) / 10,
+      geometrie: {
+        type: 'LineString',
+        coordinates: [
+          [10.5, 33.3 + numero * 0.0009],
+          [10.5, 33.3 + (numero + 1) * 0.0009],
+        ],
+      },
+      calculeLe: etoiles === null ? null : new Date(),
+      resultats: etoiles === null ? null : { occupants: { etoiles } },
+    });
+    // Récente : PK 0 à 1 surtout à 1 ou 2 étoiles ; PK 1 à 2 à moitié notée seulement (4 segments sur 10).
+    const etoiles = [1, 2, 1, 2, 2, 1, 3, 3, 4, 3, 3, 3, 4, 4, null, null, null, null, null, null];
+    await Segment.collection.insertMany([
+      ...etoiles.map((e, i) => segment(recente._id, i, e)),
+      ...Array.from({ length: 20 }, (_, i) => segment(ancienne._id, i, 5)),
+      ...Array.from({ length: 20 }, (_, i) => segment(sansEtoiles._id, i, null)),
+    ]);
+    const r = (
+      await request(app)
+        .get(`/api/v1/routes/${String(route._id)}/sections`)
+        .set('Cookie', cookie)
+    ).body;
+    expect(r.campagneEtoiles).toEqual({ id: String(recente._id), date: '2026-06-01', sens: 'aller' });
+    expect(r.sections.map((s: { etoiles: unknown }) => s.etoiles)).toEqual([
+      { kmNotes: 1, kmFaibles: 0.6, classe: 'faibles' },
+      { kmNotes: 0.4, kmFaibles: 0, classe: null },
+    ]);
   });
 });

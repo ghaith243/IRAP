@@ -1,7 +1,8 @@
 /**
  * Sections d'analyse du risque d'une route et leurs accidents, rattachés par leur PK (F4.4, US-404),
  * sur une période choisie, avec les F&SI et les FI (F4.5, US-405), la densité et le risque rapporté au trafic (F4.6, US-406),
- * leur niveau de risque en 5 couleurs (F4.7, US-407), la carte (US-408), le classement et les statistiques (US-409).
+ * leur niveau de risque en 5 couleurs (F4.7, US-407), la carte (US-408), le classement et les statistiques (US-409),
+ * et le croisement avec les étoiles (US-410).
  */
 import { NIVEAUX_RISQUE, type NiveauRisque, type SectionsRoute as Sections } from '@irap/shared';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -11,6 +12,7 @@ import { useAuth } from '../auth/contexte';
 import { messageErreur } from '../erreurs';
 import { nombre, pk } from '../format';
 import { CarteRisque, type ChoixRisque } from './CarteRisque';
+import { CroisementEtoiles } from './CroisementEtoiles';
 import { StatistiquesAccidents } from './StatistiquesAccidents';
 import { TopSections } from './TopSections';
 
@@ -200,6 +202,7 @@ export function SectionsRoute({ route }: { route: { id: string } }) {
         <>
           <CarteRisque donnees={donnees} choix={choix} changer={changer} />
           <TopSections donnees={donnees} choix={choix} changer={changer} />
+          <CroisementEtoiles donnees={donnees} choix={choix} changer={changer} />
           <StatistiquesAccidents stats={donnees.statistiques} />
         </>
       )}

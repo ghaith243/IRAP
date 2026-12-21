@@ -1,7 +1,7 @@
 /**
  * Routes (US-103) et leurs tronçons (US-104) : GET /routes, GET /routes/:id, POST, PATCH, DELETE, PUT /:id/troncons.
  * Lecture pour tout utilisateur connecté (exigerConnexion, dans app.ts) ; écriture réservée à l'administrateur.
- * GET /routes/:id/sections?debut=&fin= (US-404, US-405) : administrateur et consultant.
+ * GET /routes/:id/sections?debut=&fin= (US-404 à US-406) : administrateur et consultant.
  */
 import {
   ECART_LONGUEUR_MAX,
@@ -9,6 +9,7 @@ import {
   decouperSections,
   ecartLongueur,
   lirePeriode,
+  mesurerRisque,
   rattacherAccidents,
   verifierTroncons,
   type LigneGeoJSON,
@@ -240,7 +241,11 @@ export function routesVoies(): Router {
         if ('champs' in lue) return repondreErreur(res, 400, 'requete_invalide', 'Période invalide', lue.champs);
         demandee = lue.periode;
       }
-      const [valeurs, tous] = await Promise.all([lireValeurs(), Accident.find({ route: route._id }).select('pk gravite date').lean()]);
+      const [valeurs, tous, trafic] = await Promise.all([
+        lireValeurs(),
+        Accident.find({ route: route._id }).select('pk gravite date').lean(),
+        Trafic.find({ route: route._id }).select('tmja annee pkDebut pkFin').lean(),
+      ]);
       const annees = tous.map((a) => a.date.getUTCFullYear());
       const anneesAccidents = annees.length > 0 ? { min: Math.min(...annees), max: Math.max(...annees) } : null;
       const periode: Periode | null =
@@ -248,7 +253,13 @@ export function routesVoies(): Router {
       const accidents = periode ? tous.filter((a) => a.date.getUTCFullYear() >= periode.debut && a.date.getUTCFullYear() <= periode.fin) : [];
       const longueur = valeurs['risque.longueur_section_km'] as number;
       // Découpage calculé à chaque lecture : une nouvelle longueur redécoupe et rattache tout de suite.
-      const { sections, horsRoute } = rattacherAccidents(decouperSections(route, longueur), accidents);
+      const rattache = rattacherAccidents(decouperSections(route, longueur), accidents);
+      // Densité et risque rapporté au trafic (US-406), avec le TMJA retenu pour chaque section et la période.
+      const sections = mesurerRisque(
+        rattache.sections,
+        periode,
+        trafic.map((t) => ({ tmja: t.tmja, annee: t.annee, pkDebut: t.pkDebut ?? null, pkFin: t.pkFin ?? null })),
+      );
       const reponse: SectionsRoute = {
         route: { id: String(route._id), nom: route.nom, pkDebut: route.pkDebut, pkFin: route.pkFin },
         longueurKm: longueur,
@@ -256,7 +267,8 @@ export function routesVoies(): Router {
         anneesAccidents,
         avertissement: avertissementPeriode(periode),
         sections,
-        horsRoute,
+        sansTmja: periode ? sections.filter((s) => s.tmja === null).length : 0,
+        horsRoute: rattache.horsRoute,
       };
       res.json(reponse);
     } catch (erreur) {

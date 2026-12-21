@@ -1388,3 +1388,7 @@ button.lien {
 input.annee {
   width: 6rem;
 }
+
+td.sans-coupure {
+  white-space: nowrap;
+}

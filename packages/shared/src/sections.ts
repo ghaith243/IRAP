@@ -1,5 +1,9 @@
-/** Sections d'analyse du risque : découpage d'une route d'après ses PK, rattachement des accidents (F4.4, US-404), période et F&SI (F4.5, US-405). */
+/**
+ * Sections d'analyse du risque : découpage d'une route d'après ses PK, rattachement des accidents (F4.4, US-404),
+ * période et F&SI (F4.5, US-405), densité et risque rapporté au trafic (F4.6, US-406).
+ */
 import type { Gravite } from './domaine';
+import { tmjaRetenu } from './trafic';
 
 /** Bornes du paramètre risque.longueur_section_km : plus court, une section n'a presque jamais d'accident ; plus long, on ne voit plus où ils sont. */
 export const LONGUEUR_SECTION_MIN_KM = 0.1;
@@ -82,7 +86,9 @@ export interface SectionsRoute {
   /** Première et dernière années des accidents de la route, toutes périodes confondues. */
   anneesAccidents: { min: number; max: number } | null;
   avertissement: string | null;
-  sections: SectionAvecAccidents[];
+  sections: SectionRisque[];
+  /** Sections sans TMJA utilisable : elles n'ont que la densité (F4.6). */
+  sansTmja: number;
   /** Accidents dont le PK sort de la route (ne devrait pas arriver : la route ne peut pas être raccourcie). */
   horsRoute: number;
 }
@@ -107,4 +113,40 @@ export function rattacherAccidents(
     if (a.gravite === 'deces') compte.fi++;
   }
   return { sections: resultat, horsRoute };
+}
+
+/** Densité d'accidents (§3.4) : F&SI ÷ (longueur en km × nombre d'années), en accidents par km et par an. */
+export function densiteAccidents(fsi: number, longueurKm: number, nbAnnees: number): number {
+  return fsi / (longueurKm * nbAnnees);
+}
+
+/** Risque rapporté au trafic (§3.4) : F&SI ÷ (TMJA × 365 × longueur en km × nombre d'années) × 1 000 000, par million de km parcourus. */
+export function risqueRapporteAuTrafic(fsi: number, tmja: number, longueurKm: number, nbAnnees: number): number {
+  return (fsi / (tmja * 365 * longueurKm * nbAnnees)) * 1_000_000;
+}
+
+/** Une section avec ses mesures de risque ; null quand la mesure ne se calcule pas (pas de période, pas de TMJA). */
+export interface SectionRisque extends SectionAvecAccidents {
+  densite: number | null;
+  risqueTrafic: number | null;
+  /** TMJA retenu pour la section et la période (tmjaRetenu) ; portion : mesure d'une portion, pas de toute la route. */
+  tmja: { valeur: number; annee: number; portion: boolean } | null;
+}
+
+/** Ajoute à chaque section sa densité et, si un TMJA est connu, son risque rapporté au trafic. */
+export function mesurerRisque(
+  sections: readonly SectionAvecAccidents[],
+  periode: Periode | null,
+  trafic: readonly { tmja: number; annee: number; pkDebut: number | null; pkFin: number | null }[],
+): SectionRisque[] {
+  return sections.map((s) => {
+    const mesure = periode ? tmjaRetenu(trafic, s, periode) : null;
+    const tmja = mesure ? { valeur: mesure.tmja, annee: mesure.annee, portion: mesure.pkDebut !== null } : null;
+    return {
+      ...s,
+      tmja,
+      densite: periode ? densiteAccidents(s.accidents.fsi, s.longueurKm, periode.nbAnnees) : null,
+      risqueTrafic: periode && tmja ? risqueRapporteAuTrafic(s.accidents.fsi, tmja.valeur, s.longueurKm, periode.nbAnnees) : null,
+    };
+  });
 }

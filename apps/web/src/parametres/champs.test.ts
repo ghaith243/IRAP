@@ -8,8 +8,13 @@ describe('champs d’un paramètre', () => {
       const valeur = PARAMETRES_DEFAUT[cle];
       const textes = enTextes(valeur);
       expect(depuisTextes(valeur, textes), cle).toEqual(valeur);
-      expect(lignesDe(valeur).flat().map((c) => c.id), cle).toEqual(Object.keys(textes));
+      expect(lignesDe(valeur, cle).flat().map((c) => c.id), cle).toEqual(Object.keys(textes));
     }
+  });
+
+  it('les bornes des niveaux de risque parlent de couleurs, pas d’étoiles', () => {
+    expect(lignesDe(PARAMETRES_DEFAUT['niveaux.densite'], 'niveaux.densite').map((l) => l[0]!.avant)).toEqual(['Vert si <', 'Jaune si <', 'Orange si <', 'Rouge si < (noir au-delà)']);
+    expect(lignesDe(PARAMETRES_DEFAUT['bandes.occupants'], 'bandes.occupants')[0]![0]!.avant).toBe('5 étoiles si SRS <');
   });
 
   it('lit la virgule, refuse un champ vide ou qui n’est pas un nombre', () => {

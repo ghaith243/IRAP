@@ -1,6 +1,6 @@
 /**
  * Sections d'analyse du risque : découpage d'une route d'après ses PK, rattachement des accidents (F4.4, US-404),
- * période et F&SI (F4.5, US-405), densité et risque rapporté au trafic (F4.6, US-406).
+ * période et F&SI (F4.5, US-405), densité et risque rapporté au trafic (F4.6, US-406), niveaux de risque (F4.7, US-407).
  */
 import type { Gravite } from './domaine';
 import { tmjaRetenu } from './trafic';
@@ -86,7 +86,9 @@ export interface SectionsRoute {
   /** Première et dernière années des accidents de la route, toutes périodes confondues. */
   anneesAccidents: { min: number; max: number } | null;
   avertissement: string | null;
-  sections: SectionRisque[];
+  sections: SectionClassee[];
+  /** Bornes des niveaux utilisées (paramètres niveaux.densite et niveaux.risque_trafic). */
+  bornes: { densite: number[]; risqueTrafic: number[] };
   /** Sections sans TMJA utilisable : elles n'ont que la densité (F4.6). */
   sansTmja: number;
   /** Accidents dont le PK sort de la route (ne devrait pas arriver : la route ne peut pas être raccourcie). */
@@ -149,4 +151,34 @@ export function mesurerRisque(
       risqueTrafic: periode && tmja ? risqueRapporteAuTrafic(s.accidents.fsi, tmja.valeur, s.longueurKm, periode.nbAnnees) : null,
     };
   });
+}
+
+/** Niveaux de risque (F4.7, US-407), du plus faible au plus élevé, avec les couleurs du rapport de l'ONSR. */
+export const NIVEAUX_RISQUE = [
+  { niveau: 1, nom: 'vert', libelle: 'Faible', couleur: '#1e7a3c' },
+  { niveau: 2, nom: 'jaune', libelle: 'Faible à modéré', couleur: '#f2c200' },
+  { niveau: 3, nom: 'orange', libelle: 'Modéré', couleur: '#e67e22' },
+  { niveau: 4, nom: 'rouge', libelle: 'Modéré à élevé', couleur: '#c0392b' },
+  { niveau: 5, nom: 'noir', libelle: 'Élevé', couleur: '#1b1b1b' },
+] as const;
+export type NiveauRisque = (typeof NIVEAUX_RISQUE)[number]['niveau'];
+
+/** Premier des 5 intervalles qui contient la valeur (conception) : valeur < 1re borne → 1 (vert) … ≥ 4e borne → 5 (noir). */
+export function niveauRisque(bornes: readonly number[], valeur: number | null): NiveauRisque | null {
+  if (valeur === null) return null;
+  const i = bornes.findIndex((b) => valeur < b);
+  return ((i === -1 ? bornes.length : i) + 1) as NiveauRisque;
+}
+
+export type SectionClassee = SectionRisque & { niveaux: { densite: NiveauRisque | null; risqueTrafic: NiveauRisque | null } };
+
+/** Ajoute à chaque section son niveau pour la densité et pour le risque rapporté au trafic (null si la mesure manque). */
+export function classerSections<S extends Pick<SectionRisque, 'densite' | 'risqueTrafic'>>(
+  sections: readonly S[],
+  bornes: { densite: readonly number[]; risqueTrafic: readonly number[] },
+): (S & { niveaux: { densite: NiveauRisque | null; risqueTrafic: NiveauRisque | null } })[] {
+  return sections.map((s) => ({
+    ...s,
+    niveaux: { densite: niveauRisque(bornes.densite, s.densite), risqueTrafic: niveauRisque(bornes.risqueTrafic, s.risqueTrafic) },
+  }));
 }

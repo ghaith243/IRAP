@@ -268,6 +268,14 @@ Pour chaque section et la période choisie (formules du cahier des charges §3.4
 - sans TMJA : densité seule, et la section est signalée ;
 - testé avec l'exemple du cahier des charges : 1 km, 5 ans, 4 F&SI, TMJA 6 000 → 0,8 et ≈ 0,37.
 
+## Niveaux de risque (US-407)
+
+Chaque section reçoit un niveau pour la densité et un pour le risque rapporté au trafic : vert (faible), jaune (faible à modéré), orange (modéré), rouge (modéré à élevé), noir (élevé). Le niveau est le premier des 5 intervalles qui contient la valeur.
+
+- Bornes dans **Paramètres → Niveaux de risque** (`niveaux.densite`, `niveaux.risque_trafic`), modifiables et historisées comme les bandes d'étoiles ; le classement suit tout de suite.
+- Le cahier des charges ne les chiffre pas : valeurs **provisoires** (densité 0,1 · 0,25 · 0,5 · 1 ; risque 0,05 · 0,1 · 0,2 · 0,4), à reprendre de la spécification iRAP. Avec elles, l'exemple du cahier des charges est « rouge ».
+- Sans TMJA, pas de niveau de risque rapporté au trafic.
+
 ## Étoiles (US-301, US-302)
 
 Chaque segment validé reçoit un score (SRS) et de 1 à 5 étoiles pour les occupants, les motocyclistes, les piétons et les cyclistes. Le calcul est un module pur, `packages/shared/src/etoiles.ts`, testé avec les dix exemples du cahier des charges.

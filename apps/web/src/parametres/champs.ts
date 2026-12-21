@@ -17,9 +17,15 @@ const texte = (n: number) => String(n).replace('.', ',');
 const estTranches = (v: ValeurParametre): v is readonly Tranche[] => Array.isArray(v) && typeof v[0] === 'object';
 const estBornes = (v: ValeurParametre): v is readonly number[] => Array.isArray(v) && typeof v[0] === 'number';
 
-/** Les champs d'un paramètre, groupés par ligne de l'écran. */
-export function lignesDe(valeur: ValeurParametre): Champ[][] {
+const NIVEAUX = ['Vert', 'Jaune', 'Orange', 'Rouge'];
+
+/** Les champs d'un paramètre ; `cle` choisit le libellé des bornes (étoiles ou niveaux de risque). */
+export function lignesDe(valeur: ValeurParametre, cle = ''): Champ[][] {
   if (typeof valeur === 'number') return [[{ id: '', avant: '' }]];
+  if (estBornes(valeur) && cle.startsWith('niveaux.')) {
+    // Au-delà de la dernière borne : noir (le libellé le dit, pour ne pas décaler le dernier champ).
+    return valeur.map((_, i) => [{ id: String(i), avant: i === valeur.length - 1 ? `${NIVEAUX[i]} si < (noir au-delà)` : `${NIVEAUX[i]} si <` }]);
+  }
   if (estBornes(valeur)) return valeur.map((_, i) => [{ id: String(i), avant: `${5 - i} étoiles si SRS <` }]);
   if (estTranches(valeur)) {
     return valeur.map((t, i) =>

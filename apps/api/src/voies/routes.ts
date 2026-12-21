@@ -1,11 +1,12 @@
 /**
  * Routes (US-103) et leurs tronçons (US-104) : GET /routes, GET /routes/:id, POST, PATCH, DELETE, PUT /:id/troncons.
  * Lecture pour tout utilisateur connecté (exigerConnexion, dans app.ts) ; écriture réservée à l'administrateur.
- * GET /routes/:id/sections?debut=&fin= (US-404 à US-406) : administrateur et consultant.
+ * GET /routes/:id/sections?debut=&fin= (US-404 à US-407) : administrateur et consultant.
  */
 import {
   ECART_LONGUEUR_MAX,
   avertissementPeriode,
+  classerSections,
   decouperSections,
   ecartLongueur,
   lirePeriode,
@@ -255,14 +256,18 @@ export function routesVoies(): Router {
       // Découpage calculé à chaque lecture : une nouvelle longueur redécoupe et rattache tout de suite.
       const rattache = rattacherAccidents(decouperSections(route, longueur), accidents);
       // Densité et risque rapporté au trafic (US-406), avec le TMJA retenu pour chaque section et la période.
-      const sections = mesurerRisque(
+      const mesurees = mesurerRisque(
         rattache.sections,
         periode,
         trafic.map((t) => ({ tmja: t.tmja, annee: t.annee, pkDebut: t.pkDebut ?? null, pkFin: t.pkFin ?? null })),
       );
+      // Niveaux de risque (US-407) : bornes lues dans les paramètres, modifiables et historisées.
+      const bornes = { densite: valeurs['niveaux.densite'] as number[], risqueTrafic: valeurs['niveaux.risque_trafic'] as number[] };
+      const sections = classerSections(mesurees, bornes);
       const reponse: SectionsRoute = {
         route: { id: String(route._id), nom: route.nom, pkDebut: route.pkDebut, pkFin: route.pkFin },
         longueurKm: longueur,
+        bornes,
         periode,
         anneesAccidents,
         avertissement: avertissementPeriode(periode),

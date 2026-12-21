@@ -1392,3 +1392,29 @@ input.annee {
 td.sans-coupure {
   white-space: nowrap;
 }
+
+/* Niveaux de risque (US-407) */
+.niveau-risque {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-right: 1rem;
+  font-size: 0.9rem;
+}
+
+td .niveau-risque {
+  margin-right: 0;
+  margin-left: 0.25rem;
+}
+
+.pastille-niveau {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 3px;
+  border: 1px solid rgb(0 0 0 / 20%);
+}
+
+.legende-niveaux p {
+  margin: 0.4rem 0;
+}

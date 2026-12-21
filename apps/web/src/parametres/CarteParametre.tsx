@@ -46,7 +46,7 @@ export function CarteParametre({ parametre, libelle, surChange }: { parametre: P
       <h3>
         {libelle} {!memes(valeur, defaut) && <span className="badge badge-demo">Modifié</span>}
       </h3>
-      {lignesDe(defaut).map((ligne) => (
+      {lignesDe(defaut, cle).map((ligne) => (
         <p key={ligne[0]!.id}>
           {ligne.map((c) => (
             <label key={c.id}>

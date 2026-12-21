@@ -10,6 +10,7 @@ import { appelApi } from '../api';
 import { useAuth } from '../auth/contexte';
 import { messageErreur } from '../erreurs';
 import { nombre, pk } from '../format';
+import { CarteRisque } from './CarteRisque';
 
 const km = (x: number) => x.toLocaleString('fr-FR', { maximumFractionDigits: 3 });
 const decimal = (x: number) => x.toLocaleString('fr-FR', { maximumFractionDigits: 3 });
@@ -178,6 +179,9 @@ export function SectionsRoute({ route }: { route: { id: string } }) {
           section.
         </p>
       )}
+      {donnees.periode && <CarteRisque key={`${donnees.periode.debut}-${donnees.periode.fin}`} donnees={donnees} />}
+
+      <h3>Tableau des sections</h3>
       <div className="defile">
         <table className="comptes tableau-cartes">
           <thead>

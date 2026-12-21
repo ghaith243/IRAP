@@ -276,6 +276,15 @@ Chaque section reçoit un niveau pour la densité et un pour le risque rapporté
 - Le cahier des charges ne les chiffre pas : valeurs **provisoires** (densité 0,1 · 0,25 · 0,5 · 1 ; risque 0,05 · 0,1 · 0,2 · 0,4), à reprendre de la spécification iRAP. Avec elles, l'exemple du cahier des charges est « rouge ».
 - Sans TMJA, pas de niveau de risque rapporté au trafic.
 
+## Carte du risque (US-408)
+
+Au-dessus du tableau des sections (page **Risque** du consultant, fiche de la route de l'administrateur), une carte montre chaque section dans la couleur de son niveau.
+
+- Sélecteurs : densité / risque rapporté au trafic, et F&SI / FI (les FI utilisent les mêmes bornes que les F&SI).
+- Sur la carte du risque rapporté au trafic, une section sans TMJA reste visible, en pointillés gris.
+- Clic sur une section : ses accidents par gravité, son TMJA retenu et ses valeurs calculées.
+- Chaque section de `GET /routes/:id/sections` porte sa portion du tracé (`geometrie`), découpée par ses PK.
+
 ## Étoiles (US-301, US-302)
 
 Chaque segment validé reçoit un score (SRS) et de 1 à 5 étoiles pour les occupants, les motocyclistes, les piétons et les cyclistes. Le calcul est un module pur, `packages/shared/src/etoiles.ts`, testé avec les dix exemples du cahier des charges.

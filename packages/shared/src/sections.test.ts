@@ -122,6 +122,9 @@ describe('densité et risque rapporté au trafic (US-406)', () => {
     expect(r[0]!.densite).toBeCloseTo(0.2, 10);
     expect(r[1]!.risqueTrafic).toBeCloseTo(risqueRapporteAuTrafic(1, 12000, 1, 5), 12);
     expect(r[2]!.risqueTrafic).toBe(0);
+    // FI : seul le décès de la 1re section compte.
+    expect(r.map((x) => x.fi.densite)).toEqual([0.2, 0, 0]);
+    expect(r[0]!.fi.risqueTrafic).toBeCloseTo(risqueRapporteAuTrafic(1, 6000, 1, 5), 12);
 
     const sansTrafic = mesurerRisque(sections, periode, []);
     expect(sansTrafic.every((s) => s.tmja === null && s.risqueTrafic === null && s.densite !== null)).toBe(true);
@@ -157,5 +160,16 @@ describe('niveaux de risque (US-407)', () => {
       densite: 1,
       risqueTrafic: null,
     });
+  });
+});
+
+describe('niveaux sur les FI (US-408)', () => {
+  it('mêmes bornes que les F&SI, appliquées aux mesures FI', () => {
+    const [s] = classerSections([{ densite: 0.8, risqueTrafic: 0.37, fi: { densite: 0.2, risqueTrafic: null } }], {
+      densite: [0.1, 0.25, 0.5, 1],
+      risqueTrafic: [0.05, 0.1, 0.2, 0.4],
+    });
+    expect(s!.niveaux).toEqual({ densite: 4, risqueTrafic: 4 });
+    expect(s!.niveauxFi).toEqual({ densite: 2, risqueTrafic: null });
   });
 });

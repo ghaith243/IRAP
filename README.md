@@ -285,6 +285,21 @@ Au-dessus du tableau des sections (page **Risque** du consultant, fiche de la ro
 - Clic sur une section : ses accidents par gravité, son TMJA retenu et ses valeurs calculées.
 - Chaque section de `GET /routes/:id/sections` porte sa portion du tracé (`geometrie`), découpée par ses PK.
 
+## Jeu fictif d'accidents et de TMJA (US-412)
+
+Pour tester la cartographie du risque sans les données de l'ONSR :
+
+```bash
+npm run jeu-fictif                      # route « RN1 (démo) »
+npm run jeu-fictif -- "Nom de la route"
+```
+
+1. Le script écrit `data/fictif/accidents_fictifs.csv` : 300 accidents de 2017 à 2021 (environ 1 sur 5 mortel ou grave, avec quelques « points noirs »), puis 8 lignes en erreur volontaire (date impossible, date absente, route inconnue, PK hors route, PK non numérique, gravité inconnue, usager absent, doublon).
+2. Il enregistre des TMJA fictifs sur la route (source « fictif ») ; un TMJA saisi à la main pour la même année et la même portion garde la priorité.
+3. Importez le fichier dans **Accidents → Importer un fichier**, en cochant **« Ce sont des données fictives »** : le contrôle doit annoncer 300 lignes valides et 8 refusées.
+
+La génération est reproductible (même graine, même fichier). Partout où elles servent, les données fictives sont signalées : badge « Fictif » dans la liste des accidents et des TMJA, bandeau « Jeu fictif » sur la page Risque.
+
 ## Étoiles (US-301, US-302)
 
 Chaque segment validé reçoit un score (SRS) et de 1 à 5 étoiles pour les occupants, les motocyclistes, les piétons et les cyclistes. Le calcul est un module pur, `packages/shared/src/etoiles.ts`, testé avec les dix exemples du cahier des charges.

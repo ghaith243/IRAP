@@ -244,8 +244,8 @@ export function routesVoies(): Router {
       }
       const [valeurs, tous, trafic] = await Promise.all([
         lireValeurs(),
-        Accident.find({ route: route._id }).select('pk gravite date').lean(),
-        Trafic.find({ route: route._id }).select('tmja annee pkDebut pkFin').lean(),
+        Accident.find({ route: route._id }).select('pk gravite date source').lean(),
+        Trafic.find({ route: route._id }).select('tmja annee pkDebut pkFin source').lean(),
       ]);
       const annees = tous.map((a) => a.date.getUTCFullYear());
       const anneesAccidents = annees.length > 0 ? { min: Math.min(...annees), max: Math.max(...annees) } : null;
@@ -274,6 +274,7 @@ export function routesVoies(): Router {
         anneesAccidents,
         avertissement: avertissementPeriode(periode),
         sections,
+        fictif: { accidents: accidents.filter((a) => a.source === 'fictif').length, trafic: trafic.some((t) => t.source === 'fictif') },
         sansTmja: periode ? sections.filter((s) => s.tmja === null).length : 0,
         horsRoute: rattache.horsRoute,
       };

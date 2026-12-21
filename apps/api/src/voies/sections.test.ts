@@ -189,3 +189,38 @@ describe('densité et risque rapporté au trafic (US-406)', () => {
     expect(apres.sections[0].niveaux.densite).toBe(1);
   });
 });
+
+describe('jeu fictif signalé (US-412)', () => {
+  it('compte les accidents fictifs de la période et signale des TMJA fictifs', async () => {
+    const app = nouvelleApp();
+    const { cookie } = await connecterAvec(app, ['consultant']);
+    const route = await Route.create({
+      nom: 'RN1',
+      classe: 'RN',
+      pkDebut: 0,
+      pkFin: 1,
+      trace: {
+        type: 'LineString',
+        coordinates: [
+          [10.5, 33.3],
+          [10.5, 33.308993],
+        ],
+      },
+    });
+    const accident = (pk: number, source: 'fictif' | 'saisie', date: string) =>
+      Accident.create({ route: route._id, pk, date: new Date(`${date}T00:00:00Z`), gravite: 'deces', usager: 'vehicule', source });
+    await accident(0.1, 'fictif', '2018-01-01');
+    await accident(0.2, 'fictif', '2019-01-01');
+    await accident(0.3, 'saisie', '2019-06-01');
+    const lire = async (q: string) =>
+      (
+        await request(app)
+          .get(`/api/v1/routes/${String(route._id)}/sections${q}`)
+          .set('Cookie', cookie)
+      ).body;
+    expect((await lire('')).fictif).toEqual({ accidents: 2, trafic: false });
+    expect((await lire('?debut=2019&fin=2019')).fictif).toEqual({ accidents: 1, trafic: false });
+    await Trafic.create({ route: route._id, tmja: 5000, annee: 2019, source: 'fictif' });
+    expect((await lire('')).fictif.trafic).toBe(true);
+  });
+});

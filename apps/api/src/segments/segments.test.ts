@@ -54,6 +54,8 @@ describe('GET /campaigns/:id/segments', () => {
     expect(liste.segments.map((s: { numero: number }) => s.numero)).toEqual([0, 2]);
     expect(liste.segments[0]).toMatchObject({ pkDebut: 0, pkFin: 0.1, statut: 'a_valider' });
     expect(liste.segments[0].photos).toHaveLength(1);
+    // US-208 : la confiance la plus basse des propositions de l'IA.
+    expect(liste.segments[0].confianceMin).toBe(0.6);
 
     await viderBase();
     expect((await lister(await preparer({ sens: 'retour' }))).segments.map((s: { numero: number }) => s.numero)).toEqual([2, 0]);

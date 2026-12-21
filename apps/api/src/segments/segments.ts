@@ -12,6 +12,12 @@ import type { Types } from 'mongoose';
 import { versCalcul } from '../etoiles/calcul';
 import { Photo, Segment } from '../models';
 
+/** Confiance la plus basse parmi les propositions de l'IA ; null si l'IA n'a rien proposé (US-208). */
+const confianceMin = (attributs: readonly { valeurIA?: string | null; confiance?: number | null }[] | undefined): number | null => {
+  const confiances = (attributs ?? []).filter((a) => a.valeurIA != null && typeof a.confiance === 'number').map((a) => a.confiance!);
+  return confiances.length > 0 ? Math.min(...confiances) : null;
+};
+
 /** Les segments de la campagne qui ont au moins une photo, dans l'ordre du parcours. */
 export async function listerSegments(campagne: Types.ObjectId, sens: Sens): Promise<ResumeSegment[]> {
   const photos = await Photo.find({ campagne, segment: { $ne: null } }).sort({ prisLe: 1 }).select('segment').lean();
@@ -22,7 +28,7 @@ export async function listerSegments(campagne: Types.ObjectId, sens: Sens): Prom
   }
   const segments = await Segment.find({ _id: { $in: [...parSegment.keys()] } })
     .sort({ numero: sens === 'aller' ? 1 : -1 })
-    .select('numero pkDebut pkFin statut')
+    .select('numero pkDebut pkFin statut attributs.valeurIA attributs.confiance')
     .lean();
   return segments.map((s) => ({
     id: String(s._id),
@@ -31,6 +37,7 @@ export async function listerSegments(campagne: Types.ObjectId, sens: Sens): Prom
     pkFin: s.pkFin,
     statut: s.statut,
     photos: parSegment.get(String(s._id)) ?? [],
+    confianceMin: confianceMin(s.attributs),
   }));
 }
 

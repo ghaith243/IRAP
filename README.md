@@ -285,6 +285,10 @@ Au-dessus du tableau des sections (page **Risque** du consultant, fiche de la ro
 - Clic sur une section : ses accidents par gravité, son TMJA retenu et ses valeurs calculées.
 - Chaque section de `GET /routes/:id/sections` porte sa portion du tracé (`geometrie`), découpée par ses PK.
 
+## À contrôler d'abord (US-208)
+
+Dans l'écran de validation, « Ordre : à contrôler d'abord » range les segments du plus incertain au moins incertain : un segment sans proposition de l'IA d'abord, puis par confiance la plus basse de ses 8 attributs (`confianceMin` dans `GET /campaigns/:id/segments`). Une liste montre les segments à valider sous le seuil (`ia.seuil_confiance`, 0,8, modifiable dans Paramètres) ; « Suivant » et la validation suivent cet ordre. Le compteur « validés / total » reste affiché.
+
 ## Classement et statistiques des accidents (US-409)
 
 Sous la carte du risque :

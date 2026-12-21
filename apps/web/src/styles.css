@@ -1537,3 +1537,21 @@ table.matrice-croisement td .discret {
   margin: 0.25rem 0 0.75rem;
   padding-left: 1.25rem;
 }
+
+/* À contrôler d'abord (US-208) */
+.a-controler {
+  margin: 0.5rem 0 1rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--bord);
+  border-radius: 8px;
+}
+
+.a-controler h2 {
+  margin: 0.25rem 0;
+  font-size: 1.05rem;
+}
+
+.liste-incertains {
+  margin: 0.25rem 0 0.5rem;
+  padding-left: 1.5rem;
+}

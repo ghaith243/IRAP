@@ -15,6 +15,8 @@ export interface ResumeSegment {
   statut: StatutSegment;
   /** Identifiants de ses photos, dans l'ordre de prise. */
   photos: string[];
+  /** Confiance la plus basse des propositions de l'IA sur ses 8 attributs ; null si l'IA n'a rien proposé (US-208). */
+  confianceMin: number | null;
 }
 
 /** Réponse de GET /campaigns/:id/segments : les segments qui ont une photo, dans l'ordre du parcours. */
@@ -78,4 +80,14 @@ export function completerAttributs(lus: readonly (Partial<AttributSegment> & { n
       origine: a?.origine ?? null,
     };
   });
+}
+
+/**
+ * Ordre « À contrôler d'abord » (US-208) : les segments où l'IA hésite le plus en premier. Un segment sans proposition
+ * de l'IA (tout à saisir à la main) vient avant tous les autres ; à confiance égale, l'ordre du parcours.
+ * L'ordre ne dépend pas du statut : un segment validé garde sa place, la navigation saute simplement par-dessus.
+ */
+export function ordreIncertitude<S extends Pick<ResumeSegment, 'confianceMin'>>(segments: readonly S[]): S[] {
+  const cle = (s: S) => s.confianceMin ?? -1;
+  return segments.map((s, i) => ({ s, i })).sort((a, b) => cle(a.s) - cle(b.s) || a.i - b.i).map((x) => x.s);
 }

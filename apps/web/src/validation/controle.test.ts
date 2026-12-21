@@ -33,7 +33,7 @@ describe('badge', () => {
 
 describe('prochainAControler', () => {
   const liste = (...statuts: StatutSegment[]): ResumeSegment[] =>
-    statuts.map((statut, numero) => ({ id: String(numero), numero, pkDebut: 0, pkFin: 0.1, statut, photos: [] }));
+    statuts.map((statut, numero) => ({ id: String(numero), numero, pkDebut: 0, pkFin: 0.1, statut, photos: [], confianceMin: null }));
 
   it('saute les segments déjà contrôlés et reprend au début', () => {
     expect(prochainAControler(liste('valide', 'rejete', 'a_valider'), 0)).toBe(2);

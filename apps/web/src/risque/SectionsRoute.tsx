@@ -1,7 +1,7 @@
 /**
  * Sections d'analyse du risque d'une route et leurs accidents, rattachés par leur PK (F4.4, US-404),
  * sur une période choisie, avec les F&SI et les FI (F4.5, US-405), la densité et le risque rapporté au trafic (F4.6, US-406),
- * et leur niveau de risque en 5 couleurs (F4.7, US-407).
+ * leur niveau de risque en 5 couleurs (F4.7, US-407), la carte (US-408), le classement et les statistiques (US-409).
  */
 import { NIVEAUX_RISQUE, type NiveauRisque, type SectionsRoute as Sections } from '@irap/shared';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -10,7 +10,9 @@ import { appelApi } from '../api';
 import { useAuth } from '../auth/contexte';
 import { messageErreur } from '../erreurs';
 import { nombre, pk } from '../format';
-import { CarteRisque } from './CarteRisque';
+import { CarteRisque, type ChoixRisque } from './CarteRisque';
+import { StatistiquesAccidents } from './StatistiquesAccidents';
+import { TopSections } from './TopSections';
 
 const km = (x: number) => x.toLocaleString('fr-FR', { maximumFractionDigits: 3 });
 const decimal = (x: number) => x.toLocaleString('fr-FR', { maximumFractionDigits: 3 });
@@ -38,6 +40,9 @@ export function SectionsRoute({ route }: { route: { id: string } }) {
   // Période appliquée (null : celle que propose l'API, de la première à la dernière année d'accident).
   const [periode, setPeriode] = useState<{ debut: string; fin: string } | null>(null);
   const [saisie, setSaisie] = useState({ debut: '', fin: '' });
+  // Mesure de la carte et du classement, et section ouverte (US-408, US-409).
+  const [choix, setChoix] = useState<ChoixRisque>({ mesure: 'densite', gravite: 'fsi', choisie: null });
+  const changer = (c: Partial<ChoixRisque>) => setChoix((ancien) => ({ ...ancien, ...c }));
 
   useEffect(() => {
     let actif = true;
@@ -191,7 +196,13 @@ export function SectionsRoute({ route }: { route: { id: string } }) {
           section.
         </p>
       )}
-      {donnees.periode && <CarteRisque key={`${donnees.periode.debut}-${donnees.periode.fin}`} donnees={donnees} />}
+      {donnees.periode && (
+        <>
+          <CarteRisque donnees={donnees} choix={choix} changer={changer} />
+          <TopSections donnees={donnees} choix={choix} changer={changer} />
+          <StatistiquesAccidents stats={donnees.statistiques} />
+        </>
+      )}
 
       <h3>Tableau des sections</h3>
       <div className="defile">

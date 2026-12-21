@@ -2,28 +2,36 @@
  * Carte du risque observé (F4.8, US-408) : chaque section colorée selon son niveau, avec un sélecteur
  * densité / risque rapporté au trafic et F&SI / FI. Un clic montre les accidents, le TMJA et les valeurs de la section.
  */
-import { NIVEAUX_RISQUE, type SectionCarte, type SectionsRoute } from '@irap/shared';
-import { useState } from 'react';
+import { NIVEAUX_RISQUE, valeurMesure, type GraviteRisque, type MesureRisque, type SectionCarte, type SectionsRoute } from '@irap/shared';
 import { nombre, pk } from '../format';
 import { Carte, type LigneCarte } from '../routes/Carte';
 
-type Mesure = 'densite' | 'risqueTrafic';
-type Gravite = 'fsi' | 'fi';
+type Mesure = MesureRisque;
+type Gravite = GraviteRisque;
 
-const MESURES: Record<Mesure, { libelle: string; unite: string }> = {
+export const MESURES: Record<Mesure, { libelle: string; unite: string }> = {
   densite: { libelle: 'Densité d’accidents', unite: 'accidents par km et par an' },
   risqueTrafic: { libelle: 'Risque rapporté au trafic', unite: 'accidents par million de km parcourus' },
 };
-const GRAVITES: Record<Gravite, string> = { fsi: 'F&SI (mortels ou graves)', fi: 'FI (mortels)' };
+export const GRAVITES: Record<Gravite, string> = { fsi: 'F&SI (mortels ou graves)', fi: 'FI (mortels)' };
 const SANS_VALEUR = '#8a94a3';
 
-const valeurDe = (s: SectionCarte, mesure: Mesure, gravite: Gravite) => (gravite === 'fsi' ? s[mesure] : s.fi[mesure]);
+const valeurDe = valeurMesure;
 const niveauDe = (s: SectionCarte, mesure: Mesure, gravite: Gravite) => (gravite === 'fsi' ? s.niveaux : s.niveauxFi)[mesure];
 
-export function CarteRisque({ donnees }: { donnees: SectionsRoute }) {
-  const [mesure, setMesure] = useState<Mesure>('densite');
-  const [gravite, setGravite] = useState<Gravite>('fsi');
-  const [choisie, setChoisie] = useState<number | null>(null);
+export interface ChoixRisque {
+  mesure: Mesure;
+  gravite: Gravite;
+  /** Numéro de la section ouverte, null si aucune. */
+  choisie: number | null;
+}
+
+/** Le choix est tenu par la page : le classement (US-409) suit la même mesure et ouvre une section sur la carte. */
+export function CarteRisque({ donnees, choix, changer }: { donnees: SectionsRoute; choix: ChoixRisque; changer: (c: Partial<ChoixRisque>) => void }) {
+  const { mesure, gravite, choisie } = choix;
+  const setMesure = (m: Mesure) => changer({ mesure: m });
+  const setGravite = (g: Gravite) => changer({ gravite: g });
+  const setChoisie = (n: number | null) => changer({ choisie: n });
   const section = donnees.sections.find((s) => s.numero === choisie) ?? null;
 
   const lignes: LigneCarte[] = donnees.sections.flatMap((s) => {
@@ -46,7 +54,7 @@ export function CarteRisque({ donnees }: { donnees: SectionsRoute }) {
   });
 
   return (
-    <div data-testid="carte-risque">
+    <div data-testid="carte-risque" id="carte-risque">
       <h3>Carte du risque</h3>
       <div className="filtres" role="group" aria-label="Mesure affichée">
         {(Object.keys(MESURES) as Mesure[]).map((m) => (
@@ -64,7 +72,8 @@ export function CarteRisque({ donnees }: { donnees: SectionsRoute }) {
         ))}
       </div>
 
-      <Carte lignes={lignes} hauteur={380} />
+      {/* Une section choisie (clic ou classement) : la carte se cadre dessus. */}
+      <Carte lignes={lignes} aCadrer={section ? lignes.filter((l) => l.cle.startsWith(`${section.numero}-`)) : lignes} hauteur={380} />
 
       <p className="legende-niveaux">
         {NIVEAUX_RISQUE.map((n) => (

@@ -88,6 +88,13 @@ describe('période d’analyse (US-405)', () => {
     const { lire } = await preparer();
     const r = await lire('?debut=2020&fin=2021');
     expect(r.periode).toEqual({ debut: 2020, fin: 2021, nbAnnees: 2 });
+    // Statistiques de la période (US-409) : les 2 années, même sans accident.
+    expect(r.statistiques.parAnnee).toEqual([
+      { annee: 2020, total: 1, fsi: 1, fi: 0 },
+      { annee: 2021, total: 1, fsi: 0, fi: 0 },
+    ]);
+    expect(r.statistiques.parGravite).toEqual({ deces: 0, blessure_grave: 1, blessure_legere: 1 });
+    expect(r.statistiques.parUsager.vehicule).toBe(2);
     expect(r.sections.map((s: { accidents: { total: number; fsi: number; fi: number } }) => [s.accidents.total, s.accidents.fsi, s.accidents.fi])).toEqual([
       [0, 0, 0],
       [1, 1, 0],

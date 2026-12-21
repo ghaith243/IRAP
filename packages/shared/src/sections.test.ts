@@ -9,6 +9,8 @@ import {
   lirePeriode,
   mesurerRisque,
   niveauRisque,
+  plusRisquees,
+  statistiquesAccidents,
   rattacherAccidents,
   risqueRapporteAuTrafic,
 } from './sections';
@@ -171,5 +173,52 @@ describe('niveaux sur les FI (US-408)', () => {
     });
     expect(s!.niveaux).toEqual({ densite: 4, risqueTrafic: 4 });
     expect(s!.niveauxFi).toEqual({ densite: 2, risqueTrafic: null });
+  });
+});
+
+describe('sections les plus risquées (US-409)', () => {
+  const sec = (numero: number, densite: number, risque: number | null, fsi: number, densiteFi = 0) => ({
+    numero,
+    densite,
+    risqueTrafic: risque,
+    fi: { densite: densiteFi, risqueTrafic: null },
+    accidents: { total: fsi, fsi, fi: 0, deces: 0, blessure_grave: fsi, blessure_legere: 0 },
+  });
+  const sections = [sec(1, 0.4, 0.1, 2), sec(2, 0, 0, 0), sec(3, 1.2, null, 6, 0.4), sec(4, 0.4, 0.3, 2), sec(5, 0.8, 0.2, 4)];
+
+  it('de la plus risquée à la moins risquée, sans les sections à zéro ; à égalité, l’ordre des PK', () => {
+    expect(plusRisquees(sections, 'densite', 'fsi').map((s) => s.numero)).toEqual([3, 5, 1, 4]);
+  });
+
+  it('sur le risque rapporté au trafic, une section sans TMJA n’est pas classée ; sur les FI, seules celles qui ont un décès', () => {
+    expect(plusRisquees(sections, 'risqueTrafic', 'fsi').map((s) => s.numero)).toEqual([4, 5, 1]);
+    expect(plusRisquees(sections, 'densite', 'fi').map((s) => s.numero)).toEqual([3]);
+  });
+
+  it('10 au plus', () => {
+    const beaucoup = Array.from({ length: 15 }, (_, i) => sec(i + 1, i + 1, null, 1));
+    expect(plusRisquees(beaucoup, 'densite', 'fsi').map((s) => s.numero)).toEqual([15, 14, 13, 12, 11, 10, 9, 8, 7, 6]);
+  });
+});
+
+describe('statistiques d’accidents (US-409)', () => {
+  it('par année (toutes celles de la période), par gravité et par usager', () => {
+    const s = statistiquesAccidents(
+      [
+        { annee: 2018, gravite: 'deces', usager: 'pieton' },
+        { annee: 2018, gravite: 'blessure_legere', usager: 'vehicule' },
+        { annee: 2020, gravite: 'blessure_grave', usager: 'pieton' },
+      ],
+      { debut: 2017, fin: 2020, nbAnnees: 4 },
+    );
+    expect(s.parAnnee).toEqual([
+      { annee: 2017, total: 0, fsi: 0, fi: 0 },
+      { annee: 2018, total: 2, fsi: 1, fi: 1 },
+      { annee: 2019, total: 0, fsi: 0, fi: 0 },
+      { annee: 2020, total: 1, fsi: 1, fi: 0 },
+    ]);
+    expect(s.parGravite).toEqual({ deces: 1, blessure_grave: 1, blessure_legere: 1 });
+    expect(s.parUsager).toMatchObject({ pieton: 2, vehicule: 1, motocycliste: 0, cycliste: 0 });
+    expect(s.parUsager.fsi.pieton).toBe(2);
   });
 });

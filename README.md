@@ -259,6 +259,15 @@ Le consultant ouvre **Risque** dans le menu, choisit une route et une période (
 - Sous 3 ans, un avertissement rappelle qu'un seul accident de plus peut changer le niveau d'une section.
 - API : `GET /routes/:id/sections?debut=2017&fin=2021` (les deux années, ou aucune).
 
+## Densité et risque rapporté au trafic (US-406)
+
+Pour chaque section et la période choisie (formules du cahier des charges §3.4, `packages/shared/src/sections.ts`) :
+
+- densité = F&SI ÷ (longueur en km × nombre d'années), en accidents par km et par an ;
+- risque rapporté au trafic = F&SI ÷ (TMJA × 365 × longueur en km × nombre d'années) × 1 000 000, en accidents par million de km parcourus, avec le TMJA retenu par `tmjaRetenu` (US-403) ;
+- sans TMJA : densité seule, et la section est signalée ;
+- testé avec l'exemple du cahier des charges : 1 km, 5 ans, 4 F&SI, TMJA 6 000 → 0,8 et ≈ 0,37.
+
 ## Étoiles (US-301, US-302)
 
 Chaque segment validé reçoit un score (SRS) et de 1 à 5 étoiles pour les occupants, les motocyclistes, les piétons et les cyclistes. Le calcul est un module pur, `packages/shared/src/etoiles.ts`, testé avec les dix exemples du cahier des charges.

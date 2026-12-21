@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { avertissementPeriode, decouperSections, indexSection, lirePeriode, rattacherAccidents } from './sections';
+import {
+  avertissementPeriode,
+  decouperSections,
+  densiteAccidents,
+  indexSection,
+  lirePeriode,
+  mesurerRisque,
+  rattacherAccidents,
+  risqueRapporteAuTrafic,
+} from './sections';
 
 describe('decouperSections', () => {
   it('coupe tous les kilomètres à partir du PK de début', () => {
@@ -77,5 +86,42 @@ describe('période d’analyse (US-405)', () => {
     expect(avertissementPeriode({ debut: 2020, fin: 2021, nbAnnees: 2 })).toContain('2 ans');
     expect(avertissementPeriode({ debut: 2019, fin: 2021, nbAnnees: 3 })).toBeNull();
     expect(avertissementPeriode(null)).toBeNull();
+  });
+});
+
+describe('densité et risque rapporté au trafic (US-406)', () => {
+  it('l’exemple du cahier des charges : 1 km, 5 ans, 4 F&SI, TMJA 6 000 → 0,8 et ≈ 0,37', () => {
+    expect(densiteAccidents(4, 1, 5)).toBeCloseTo(0.8, 10);
+    expect(risqueRapporteAuTrafic(4, 6000, 1, 5)).toBeCloseTo(0.3653, 4);
+    expect(risqueRapporteAuTrafic(4, 6000, 1, 5).toFixed(2)).toBe('0.37');
+  });
+
+  it('la dernière section, plus courte, compte pour sa vraie longueur', () => {
+    expect(densiteAccidents(1, 0.5, 2)).toBe(1);
+  });
+
+  it('par section : TMJA de la portion d’abord, sinon de la route ; sans TMJA, densité seule', () => {
+    const sections = rattacherAccidents(decouperSections({ pkDebut: 0, pkFin: 3 }, 1), [
+      { pk: 0.5, gravite: 'deces' },
+      { pk: 1.5, gravite: 'blessure_grave' },
+      { pk: 1.6, gravite: 'blessure_legere' },
+    ]).sections;
+    const periode = { debut: 2017, fin: 2021, nbAnnees: 5 };
+    const r = mesurerRisque(sections, periode, [
+      { tmja: 6000, annee: 2019, pkDebut: null, pkFin: null },
+      { tmja: 12000, annee: 2020, pkDebut: 1, pkFin: 2 },
+    ]);
+    expect(r.map((s) => s.tmja)).toEqual([
+      { valeur: 6000, annee: 2019, portion: false },
+      { valeur: 12000, annee: 2020, portion: true },
+      { valeur: 6000, annee: 2019, portion: false },
+    ]);
+    expect(r[0]!.densite).toBeCloseTo(0.2, 10);
+    expect(r[1]!.risqueTrafic).toBeCloseTo(risqueRapporteAuTrafic(1, 12000, 1, 5), 12);
+    expect(r[2]!.risqueTrafic).toBe(0);
+
+    const sansTrafic = mesurerRisque(sections, periode, []);
+    expect(sansTrafic.every((s) => s.tmja === null && s.risqueTrafic === null && s.densite !== null)).toBe(true);
+    expect(mesurerRisque(sections, null, []).every((s) => s.densite === null)).toBe(true);
   });
 });

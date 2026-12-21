@@ -1,7 +1,7 @@
-/** GET /routes/:id/sections avec la base (US-404, US-405). */
+/** GET /routes/:id/sections avec la base (US-404 à US-406). */
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { Accident, Route } from '../models';
+import { Accident, Route, Trafic } from '../models';
 import { connecterAvec, nouvelleApp } from '../test/aides';
 import { DELAI_DEMARRAGE_MS, arreterBaseDeTest, demarrerBaseDeTest, viderBase } from '../test/base-memoire';
 
@@ -27,7 +27,10 @@ async function preparer() {
   await accident(0.4, 'deces', '2018-01-01');
   await accident(1, 'blessure_grave', '2020-05-01');
   await accident(2.5, 'blessure_legere', '2021-12-31');
-  const appeler = (requete = '') => request(app).get(`/api/v1/routes/${String(route._id)}/sections${requete}`).set('Cookie', cookie);
+  const appeler = (requete = '') =>
+    request(app)
+      .get(`/api/v1/routes/${String(route._id)}/sections${requete}`)
+      .set('Cookie', cookie);
   const lire = async (requete = '') => (await appeler(requete)).body;
   const changerLongueur = (valeur: number) => request(app).patch('/api/v1/parameters/risque.longueur_section_km').set('Cookie', cookie).send({ valeur });
   return { appeler, lire, changerLongueur };
@@ -91,5 +94,54 @@ describe('période d’analyse (US-405)', () => {
     const { appeler } = await preparer();
     expect((await appeler('?debut=2021&fin=2017')).body.details).toHaveProperty('fin');
     expect((await appeler('?debut=2019')).status).toBe(400);
+  });
+});
+
+describe('densité et risque rapporté au trafic (US-406)', () => {
+  it('l’exemple du cahier des charges : 1 km, 5 ans, 4 F&SI, TMJA 6 000 → 0,8 et ≈ 0,37 ; sans TMJA, densité seule et section signalée', async () => {
+    const app = nouvelleApp();
+    const { cookie } = await connecterAvec(app, ['consultant']);
+    const route = await Route.create({
+      nom: 'RL941',
+      classe: 'RL',
+      pkDebut: 0,
+      pkFin: 1,
+      trace: {
+        type: 'LineString',
+        coordinates: [
+          [10.5, 33.3],
+          [10.5, 33.308993],
+        ],
+      },
+    });
+    const graves = ['2017-03-01', '2018-06-01', '2020-01-15', '2021-11-30'];
+    for (const [i, date] of graves.entries()) {
+      await Accident.create({
+        route: route._id,
+        pk: 0.1 + i * 0.2,
+        date: new Date(`${date}T00:00:00Z`),
+        gravite: i === 0 ? 'deces' : 'blessure_grave',
+        usager: 'vehicule',
+      });
+    }
+    await Accident.create({ route: route._id, pk: 0.5, date: new Date('2019-05-05T00:00:00Z'), gravite: 'blessure_legere', usager: 'pieton' });
+    const lire = async () =>
+      (
+        await request(app)
+          .get(`/api/v1/routes/${String(route._id)}/sections?debut=2017&fin=2021`)
+          .set('Cookie', cookie)
+      ).body;
+
+    const sans = await lire();
+    expect(sans.sections[0]).toMatchObject({ tmja: null, risqueTrafic: null });
+    expect(sans.sections[0].densite).toBeCloseTo(0.8, 10);
+    expect(sans.sansTmja).toBe(1);
+
+    await Trafic.create({ route: route._id, tmja: 6000, annee: 2019 });
+    const avec = await lire();
+    expect(avec.sansTmja).toBe(0);
+    expect(avec.sections[0].tmja).toEqual({ valeur: 6000, annee: 2019, portion: false });
+    expect(avec.sections[0].densite).toBeCloseTo(0.8, 10);
+    expect(avec.sections[0].risqueTrafic).toBeCloseTo(0.3653, 4);
   });
 });

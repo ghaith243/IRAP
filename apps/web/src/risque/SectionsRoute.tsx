@@ -1,6 +1,6 @@
 /**
  * Sections d'analyse du risque d'une route et leurs accidents, rattachés par leur PK (F4.4, US-404),
- * sur une période choisie, avec les F&SI et les FI (F4.5, US-405).
+ * sur une période choisie, avec les F&SI et les FI (F4.5, US-405), la densité et le risque rapporté au trafic (F4.6, US-406).
  */
 import type { SectionsRoute as Sections } from '@irap/shared';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -8,7 +8,7 @@ import { Link } from 'react-router-dom';
 import { appelApi } from '../api';
 import { useAuth } from '../auth/contexte';
 import { messageErreur } from '../erreurs';
-import { pk } from '../format';
+import { nombre, pk } from '../format';
 
 const km = (x: number) => x.toLocaleString('fr-FR', { maximumFractionDigits: 3 });
 
@@ -118,6 +118,19 @@ export function SectionsRoute({ route }: { route: { id: string } }) {
           <strong>{somme('fi')}</strong> FI.
         </p>
       )}
+      {donnees.periode && (
+        <p className="discret">
+          Densité = F&amp;SI ÷ (longueur × années), en accidents par km et par an. Risque rapporté au trafic = F&amp;SI ÷ (TMJA × 365 × longueur × années) × 1 000 000, en
+          accidents par million de km parcourus. Le TMJA retenu est le plus récent de la période, sinon le plus proche.
+        </p>
+      )}
+      {donnees.sansTmja > 0 && (
+        <p className="avertissement" role="status">
+          {donnees.sansTmja === donnees.sections.length ? 'Aucune section n’a de TMJA' : `${donnees.sansTmja} section${donnees.sansTmja > 1 ? 's' : ''} sans TMJA`} :
+          densité seule, sans risque rapporté au trafic.
+          {admin && ' Le TMJA se saisit sur la fiche de la route.'}
+        </p>
+      )}
       {donnees.horsRoute > 0 && (
         <p className="alerte" role="alert">
           {donnees.horsRoute} accident{donnees.horsRoute > 1 ? 's ont un PK' : ' a un PK'} hors de la route : il{donnees.horsRoute > 1 ? 's ne sont' : ' n’est'} dans aucune
@@ -135,13 +148,16 @@ export function SectionsRoute({ route }: { route: { id: string } }) {
               <th>F&amp;SI</th>
               <th>FI</th>
               <th>Blessés légers</th>
+              <th>Densité (/km/an)</th>
+              <th>TMJA</th>
+              <th>Risque rapporté au trafic (/million de km)</th>
             </tr>
           </thead>
           <tbody>
             {donnees.sections.map((s) => (
               <tr key={s.numero}>
                 <td data-libelle="Section">{s.numero}</td>
-                <td data-libelle="PK">
+                <td data-libelle="PK" className="sans-coupure">
                   {pk(s.pkDebut)} à {pk(s.pkFin)}
                 </td>
                 <td data-libelle="Longueur (km)">{km(s.longueurKm)}</td>
@@ -151,6 +167,17 @@ export function SectionsRoute({ route }: { route: { id: string } }) {
                 </td>
                 <td data-libelle="FI">{s.accidents.fi}</td>
                 <td data-libelle="Blessés légers">{s.accidents.blessure_legere}</td>
+                <td data-libelle="Densité (/km/an)">{nombre(s.densite, 2)}</td>
+                <td data-libelle="TMJA">
+                  {s.tmja ? (
+                    <>
+                      {s.tmja.valeur.toLocaleString('fr-FR')} <span className="discret">({s.tmja.annee}{s.tmja.portion ? ', portion' : ''})</span>
+                    </>
+                  ) : (
+                    <span className="discret">sans TMJA</span>
+                  )}
+                </td>
+                <td data-libelle="Risque / trafic">{nombre(s.risqueTrafic, 2)}</td>
               </tr>
             ))}
           </tbody>

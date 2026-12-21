@@ -1440,3 +1440,63 @@ td .niveau-risque {
 .panneau-section h4 {
   margin: 0 0 0.5rem;
 }
+
+/* Classement et statistiques des accidents (US-409) */
+.graphiques {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem 2rem;
+}
+
+.graphique {
+  margin: 0;
+}
+
+.graphique figcaption {
+  font-weight: 600;
+  margin-bottom: 0.4rem;
+}
+
+table.barres {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+table.barres th {
+  width: 7.5rem;
+  padding: 0.2rem 0.5rem 0.2rem 0;
+  font-weight: normal;
+  text-align: left;
+  white-space: nowrap;
+}
+
+table.barres td {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0;
+}
+
+.barre {
+  display: inline-flex;
+  height: 0.9rem;
+  min-width: 1px;
+  border-radius: 2px;
+  background: #9db4cf;
+}
+
+.barre-dont {
+  display: inline-block;
+  height: 100%;
+  border-radius: 2px 0 0 2px;
+  background: var(--bleu, #12406b);
+}
+
+.barre-nombre {
+  white-space: nowrap;
+  font-size: 0.9rem;
+}
+
+.legende-barres {
+  font-size: 0.85rem;
+}

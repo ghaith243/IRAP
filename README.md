@@ -285,6 +285,15 @@ Au-dessus du tableau des sections (page **Risque** du consultant, fiche de la ro
 - Clic sur une section : ses accidents par gravité, son TMJA retenu et ses valeurs calculées.
 - Chaque section de `GET /routes/:id/sections` porte sa portion du tracé (`geometrie`), découpée par ses PK.
 
+## Classement et statistiques des accidents (US-409)
+
+Sous la carte du risque :
+
+- **les 10 sections les plus risquées** selon la mesure choisie sur la carte (densité ou risque rapporté au trafic, F&SI ou FI), avec leur niveau ; une section sans accident de cette gravité, ou sans TMJA pour le risque rapporté au trafic, n'est pas classée ; un clic ouvre la section sur la carte et la cadre ;
+- **les accidents de la période** en barres : par année (toutes les années de la période), par gravité et par catégorie d'usager, avec la part des F&SI.
+
+Les statistiques sont dans la réponse de `GET /routes/:id/sections` (`statistiques`) ; le classement est calculé par `plusRisquees` (`packages/shared/src/sections.ts`).
+
 ## Jeu fictif d'accidents et de TMJA (US-412)
 
 Pour tester la cartographie du risque sans les données de l'ONSR :

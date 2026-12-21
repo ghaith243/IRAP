@@ -1,8 +1,9 @@
 /**
  * Sections d'analyse du risque : découpage d'une route d'après ses PK, rattachement des accidents (F4.4, US-404),
- * période et F&SI (F4.5, US-405), densité et risque rapporté au trafic (F4.6, US-406), niveaux de risque (F4.7, US-407).
+ * période et F&SI (F4.5, US-405), densité et risque rapporté au trafic (F4.6, US-406), niveaux de risque (F4.7, US-407),
+ * classement des sections et statistiques d'accidents (F4.9, US-409).
  */
-import type { Gravite, LigneGeoJSON } from './domaine';
+import { GRAVITES, USAGERS, type Gravite, type LigneGeoJSON, type Usager } from './domaine';
 import { tmjaRetenu } from './trafic';
 
 /** Bornes du paramètre risque.longueur_section_km : plus court, une section n'a presque jamais d'accident ; plus long, on ne voit plus où ils sont. */
@@ -89,6 +90,8 @@ export interface SectionsRoute {
   sections: SectionCarte[];
   /** Bornes des niveaux utilisées (paramètres niveaux.densite et niveaux.risque_trafic). */
   bornes: { densite: number[]; risqueTrafic: number[] };
+  /** Accidents de la période par année, gravité et catégorie d'usager (US-409). */
+  statistiques: StatistiquesAccidents;
   /** Données du jeu fictif utilisées (US-412) : à signaler partout où elles servent. */
   fictif: { accidents: number; trafic: boolean };
   /** Sections sans TMJA utilisable : elles n'ont que la densité (F4.6). */
@@ -202,4 +205,58 @@ export function classerSections<S extends Pick<SectionRisque, 'densite' | 'risqu
     risqueTrafic: niveauRisque(bornes.risqueTrafic, m?.risqueTrafic ?? null),
   });
   return sections.map((s) => ({ ...s, niveaux: classer(s), niveauxFi: classer(s.fi) }));
+}
+
+export type MesureRisque = 'densite' | 'risqueTrafic';
+export type GraviteRisque = 'fsi' | 'fi';
+
+/** Valeur d'une mesure de la section, sur les F&SI ou sur les FI ; null si elle ne se calcule pas. */
+export const valeurMesure = (s: Pick<SectionRisque, 'densite' | 'risqueTrafic' | 'fi'>, mesure: MesureRisque, gravite: GraviteRisque): number | null =>
+  gravite === 'fsi' ? s[mesure] : s.fi[mesure];
+
+/**
+ * Les sections les plus risquées selon la mesure choisie (US-409), de la plus risquée à la moins risquée.
+ * Une section sans valeur (pas de TMJA) ou sans accident de cette gravité n'est pas classée ; à égalité, la plus longue
+ * série d'accidents d'abord, puis l'ordre des PK.
+ */
+export function plusRisquees<S extends Pick<SectionRisque, 'numero' | 'densite' | 'risqueTrafic' | 'fi' | 'accidents'>>(
+  sections: readonly S[],
+  mesure: MesureRisque,
+  gravite: GraviteRisque,
+  nombre = 10,
+): S[] {
+  return sections
+    .filter((s) => (valeurMesure(s, mesure, gravite) ?? 0) > 0)
+    .sort((a, b) => valeurMesure(b, mesure, gravite)! - valeurMesure(a, mesure, gravite)! || b.accidents[gravite] - a.accidents[gravite] || a.numero - b.numero)
+    .slice(0, nombre);
+}
+
+export interface StatistiquesAccidents {
+  parAnnee: { annee: number; total: number; fsi: number; fi: number }[];
+  parGravite: Record<Gravite, number>;
+  parUsager: Record<Usager, number> & { fsi: Record<Usager, number> };
+}
+
+/** Accidents de la période par année (toutes les années de la période, même sans accident), gravité et usager. */
+export function statistiquesAccidents(
+  accidents: readonly { annee: number; gravite: Gravite; usager: Usager }[],
+  periode: Periode | null,
+): StatistiquesAccidents {
+  const zero = <K extends string>(cles: readonly K[]) => Object.fromEntries(cles.map((c) => [c, 0])) as Record<K, number>;
+  const parAnnee = periode ? Array.from({ length: periode.nbAnnees }, (_, i) => ({ annee: periode.debut + i, total: 0, fsi: 0, fi: 0 })) : [];
+  const parGravite = zero(GRAVITES);
+  const parUsager = { ...zero(USAGERS), fsi: zero(USAGERS) };
+  for (const a of accidents) {
+    const fsi = a.gravite === 'deces' || a.gravite === 'blessure_grave';
+    const ligne = parAnnee.find((l) => l.annee === a.annee);
+    if (ligne) {
+      ligne.total++;
+      if (fsi) ligne.fsi++;
+      if (a.gravite === 'deces') ligne.fi++;
+    }
+    parGravite[a.gravite]++;
+    parUsager[a.usager]++;
+    if (fsi) parUsager.fsi[a.usager]++;
+  }
+  return { parAnnee, parGravite, parUsager };
 }

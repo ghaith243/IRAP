@@ -1,7 +1,7 @@
 /**
  * Routes (US-103) et leurs tronçons (US-104) : GET /routes, GET /routes/:id, POST, PATCH, DELETE, PUT /:id/troncons.
  * Lecture pour tout utilisateur connecté (exigerConnexion, dans app.ts) ; écriture réservée à l'administrateur.
- * GET /routes/:id/sections?debut=&fin= (US-404 à US-408) : administrateur et consultant.
+ * GET /routes/:id/sections?debut=&fin= (US-404 à US-409) : administrateur et consultant.
  */
 import {
   ECART_LONGUEUR_MAX,
@@ -12,6 +12,7 @@ import {
   lirePeriode,
   mesurerRisque,
   rattacherAccidents,
+  statistiquesAccidents,
   verifierTroncons,
   type LigneGeoJSON,
   type RouteDetail,
@@ -244,7 +245,7 @@ export function routesVoies(): Router {
       }
       const [valeurs, tous, trafic] = await Promise.all([
         lireValeurs(),
-        Accident.find({ route: route._id }).select('pk gravite date source').lean(),
+        Accident.find({ route: route._id }).select('pk gravite usager date source').lean(),
         Trafic.find({ route: route._id }).select('tmja annee pkDebut pkFin source').lean(),
       ]);
       const annees = tous.map((a) => a.date.getUTCFullYear());
@@ -274,6 +275,10 @@ export function routesVoies(): Router {
         anneesAccidents,
         avertissement: avertissementPeriode(periode),
         sections,
+        statistiques: statistiquesAccidents(
+          accidents.map((a) => ({ annee: a.date.getUTCFullYear(), gravite: a.gravite, usager: a.usager })),
+          periode,
+        ),
         fictif: { accidents: accidents.filter((a) => a.source === 'fictif').length, trafic: trafic.some((t) => t.source === 'fictif') },
         sansTmja: periode ? sections.filter((s) => s.tmja === null).length : 0,
         horsRoute: rattache.horsRoute,

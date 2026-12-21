@@ -55,6 +55,13 @@ describe('GET /routes/:id/sections', () => {
       [2, 2.5, 0.5, 1],
     ]);
     expect(r.sections[0].accidents).toEqual({ total: 1, fsi: 1, fi: 1, deces: 1, blessure_grave: 0, blessure_legere: 0 });
+    // Chaque section a sa portion du tracé, pour la carte (US-408).
+    expect(r.sections.map((s: { geometrie: { type: string; coordinates: number[][] } | null }) => s.geometrie?.type)).toEqual([
+      'LineString',
+      'LineString',
+      'LineString',
+    ]);
+    expect(r.sections[2].geometrie.coordinates.at(-1)[1]).toBeCloseTo(33.3224825, 5);
   });
 
   it('une nouvelle longueur redécoupe et rattache tout de suite', async () => {

@@ -2,7 +2,7 @@
  * Sections d'analyse du risque : découpage d'une route d'après ses PK, rattachement des accidents (F4.4, US-404),
  * période et F&SI (F4.5, US-405), densité et risque rapporté au trafic (F4.6, US-406), niveaux de risque (F4.7, US-407).
  */
-import type { Gravite } from './domaine';
+import type { Gravite, LigneGeoJSON } from './domaine';
 import { tmjaRetenu } from './trafic';
 
 /** Bornes du paramètre risque.longueur_section_km : plus court, une section n'a presque jamais d'accident ; plus long, on ne voit plus où ils sont. */
@@ -86,7 +86,7 @@ export interface SectionsRoute {
   /** Première et dernière années des accidents de la route, toutes périodes confondues. */
   anneesAccidents: { min: number; max: number } | null;
   avertissement: string | null;
-  sections: SectionClassee[];
+  sections: SectionCarte[];
   /** Bornes des niveaux utilisées (paramètres niveaux.densite et niveaux.risque_trafic). */
   bornes: { densite: number[]; risqueTrafic: number[] };
   /** Sections sans TMJA utilisable : elles n'ont que la densité (F4.6). */
@@ -133,6 +133,8 @@ export interface SectionRisque extends SectionAvecAccidents {
   risqueTrafic: number | null;
   /** TMJA retenu pour la section et la période (tmjaRetenu) ; portion : mesure d'une portion, pas de toute la route. */
   tmja: { valeur: number; annee: number; portion: boolean } | null;
+  /** Les mêmes mesures, calculées sur les FI (décès seuls) au lieu des F&SI (US-408). */
+  fi: { densite: number | null; risqueTrafic: number | null };
 }
 
 /** Ajoute à chaque section sa densité et, si un TMJA est connu, son risque rapporté au trafic. */
@@ -149,6 +151,10 @@ export function mesurerRisque(
       tmja,
       densite: periode ? densiteAccidents(s.accidents.fsi, s.longueurKm, periode.nbAnnees) : null,
       risqueTrafic: periode && tmja ? risqueRapporteAuTrafic(s.accidents.fsi, tmja.valeur, s.longueurKm, periode.nbAnnees) : null,
+      fi: {
+        densite: periode ? densiteAccidents(s.accidents.fi, s.longueurKm, periode.nbAnnees) : null,
+        risqueTrafic: periode && tmja ? risqueRapporteAuTrafic(s.accidents.fi, tmja.valeur, s.longueurKm, periode.nbAnnees) : null,
+      },
     };
   });
 }
@@ -170,15 +176,28 @@ export function niveauRisque(bornes: readonly number[], valeur: number | null): 
   return ((i === -1 ? bornes.length : i) + 1) as NiveauRisque;
 }
 
-export type SectionClassee = SectionRisque & { niveaux: { densite: NiveauRisque | null; risqueTrafic: NiveauRisque | null } };
+export interface NiveauxSection {
+  densite: NiveauRisque | null;
+  risqueTrafic: NiveauRisque | null;
+}
+
+export type SectionClassee = SectionRisque & {
+  niveaux: NiveauxSection;
+  /** Niveaux des mesures sur les FI, avec les mêmes bornes que pour les F&SI. */
+  niveauxFi: NiveauxSection;
+};
+
+/** Une section prête pour la carte du risque (US-408) : sa portion du tracé, null si le tracé ne la couvre pas. */
+export type SectionCarte = SectionClassee & { geometrie: LigneGeoJSON | null };
 
 /** Ajoute à chaque section son niveau pour la densité et pour le risque rapporté au trafic (null si la mesure manque). */
-export function classerSections<S extends Pick<SectionRisque, 'densite' | 'risqueTrafic'>>(
+export function classerSections<S extends Pick<SectionRisque, 'densite' | 'risqueTrafic'> & Partial<Pick<SectionRisque, 'fi'>>>(
   sections: readonly S[],
   bornes: { densite: readonly number[]; risqueTrafic: readonly number[] },
-): (S & { niveaux: { densite: NiveauRisque | null; risqueTrafic: NiveauRisque | null } })[] {
-  return sections.map((s) => ({
-    ...s,
-    niveaux: { densite: niveauRisque(bornes.densite, s.densite), risqueTrafic: niveauRisque(bornes.risqueTrafic, s.risqueTrafic) },
-  }));
+): (S & { niveaux: NiveauxSection; niveauxFi: NiveauxSection })[] {
+  const classer = (m: { densite: number | null; risqueTrafic: number | null } | undefined): NiveauxSection => ({
+    densite: niveauRisque(bornes.densite, m?.densite ?? null),
+    risqueTrafic: niveauRisque(bornes.risqueTrafic, m?.risqueTrafic ?? null),
+  });
+  return sections.map((s) => ({ ...s, niveaux: classer(s), niveauxFi: classer(s.fi) }));
 }

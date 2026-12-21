@@ -1,7 +1,7 @@
 /**
  * Routes (US-103) et leurs tronçons (US-104) : GET /routes, GET /routes/:id, POST, PATCH, DELETE, PUT /:id/troncons.
  * Lecture pour tout utilisateur connecté (exigerConnexion, dans app.ts) ; écriture réservée à l'administrateur.
- * GET /routes/:id/sections?debut=&fin= (US-404 à US-407) : administrateur et consultant.
+ * GET /routes/:id/sections?debut=&fin= (US-404 à US-408) : administrateur et consultant.
  */
 import {
   ECART_LONGUEUR_MAX,
@@ -263,7 +263,9 @@ export function routesVoies(): Router {
       );
       // Niveaux de risque (US-407) : bornes lues dans les paramètres, modifiables et historisées.
       const bornes = { densite: valeurs['niveaux.densite'] as number[], risqueTrafic: valeurs['niveaux.risque_trafic'] as number[] };
-      const sections = classerSections(mesurees, bornes);
+      // Portion du tracé de chaque section, pour la carte du risque (US-408).
+      const { trace } = enRoute(route);
+      const sections = classerSections(mesurees, bornes).map((s) => ({ ...s, geometrie: trancher(trace, route, s.pkDebut, s.pkFin) }));
       const reponse: SectionsRoute = {
         route: { id: String(route._id), nom: route.nom, pkDebut: route.pkDebut, pkFin: route.pkFin },
         longueurKm: longueur,

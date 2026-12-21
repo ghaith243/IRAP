@@ -5,6 +5,8 @@
  * puis modifiées par l'administrateur avec historique (US-306).
  */
 
+import { LONGUEUR_SECTION_MAX_KM, LONGUEUR_SECTION_MIN_KM } from './sections';
+
 /** Une tranche de vitesse : s'applique si vitesse <= max (max null = au-delà de la tranche précédente). */
 export interface Tranche {
   max: number | null;
@@ -212,6 +214,11 @@ export function verifierParametre(cle: CleParametre, valeur: unknown): { valeur:
   if (typeof defaut === 'number') {
     if (!estNombre(valeur)) return { erreur: 'Un nombre est attendu' };
     if (cle.startsWith('ia.') || cle.startsWith('stats.')) return valeur > 0 && valeur <= 1 ? { valeur } : { erreur: 'Un nombre entre 0 et 1 est attendu (0,8 pour 80 %)' };
+    if (cle === 'risque.longueur_section_km') {
+      return valeur >= LONGUEUR_SECTION_MIN_KM && valeur <= LONGUEUR_SECTION_MAX_KM
+        ? { valeur }
+        : { erreur: `Une longueur de ${LONGUEUR_SECTION_MIN_KM} à ${LONGUEUR_SECTION_MAX_KM} km est attendue` };
+    }
     if (cle.endsWith('multiplicateur_visibles')) return valeur >= 1 ? { valeur } : { erreur: 'Le multiplicateur vaut au moins 1' };
     return valeur > 0 ? { valeur } : { erreur: 'Un nombre supérieur à 0 est attendu' };
   }

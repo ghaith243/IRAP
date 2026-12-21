@@ -42,6 +42,7 @@ Cacher un lien du menu ne protège rien : l'API refuse (403) et la page aussi.
 | `POST /auth/login`, `POST /auth/logout` | public |
 | `GET /auth/me`, `PATCH /auth/mot-de-passe` | tout utilisateur connecté |
 | `GET /routes`, `GET /routes/:id` | tout utilisateur connecté (lecture) |
+| `GET /routes/:id/sections` (sections d'analyse du risque et leurs accidents) | administrateur, consultant |
 | `POST /routes`, `PATCH /routes/:id`, `DELETE /routes/:id`, `PUT /routes/:id/troncons` | administrateur (écriture) |
 | `GET /users`, `POST /users`, `PATCH /users/:id` | administrateur |
 | `GET /campaigns`, `GET /campaigns/:id` | tout utilisateur connecté, filtré selon le rôle (voir ci-dessous) |

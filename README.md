@@ -242,6 +242,14 @@ Sur la fiche d'une route (rôle `administrateur`), la section « Trafic (TMJA) �
 - Sans TMJA, seule la densité d'accidents sera calculée (F4.6).
 - Une route ne peut pas être raccourcie si une portion de TMJA en sortirait ; supprimer la route supprime ses mesures.
 
+## Sections d'analyse du risque (US-404)
+
+Sur la fiche d'une route, la section « Sections d'analyse du risque » montre la route découpée à partir de son PK de début, tous les `risque.longueur_section_km` (1 km par défaut, de 0,1 à 10 km, dans Paramètres), avec les accidents de chaque section par gravité.
+
+- La dernière section est plus courte : sa vraie longueur est gardée (elle servira à la densité, US-406).
+- Chaque accident va dans la section qui contient son PK ; un PK sur une limite va dans la section qui commence là, le PK de fin de la route dans la dernière.
+- Le découpage est recalculé à chaque lecture (`GET /routes/:id/sections`, administrateur et consultant) : une nouvelle longueur redécoupe et rattache tout de suite, sans rien recalculer à la main.
+
 ## Étoiles (US-301, US-302)
 
 Chaque segment validé reçoit un score (SRS) et de 1 à 5 étoiles pour les occupants, les motocyclistes, les piétons et les cyclistes. Le calcul est un module pur, `packages/shared/src/etoiles.ts`, testé avec les dix exemples du cahier des charges.

@@ -1,14 +1,18 @@
 /**
  * Routes (US-103) et leurs tronçons (US-104) : GET /routes, GET /routes/:id, POST, PATCH, DELETE, PUT /:id/troncons.
  * Lecture pour tout utilisateur connecté (exigerConnexion, dans app.ts) ; écriture réservée à l'administrateur.
+ * GET /routes/:id/sections (US-404) : administrateur et consultant.
  */
 import {
   ECART_LONGUEUR_MAX,
+  decouperSections,
   ecartLongueur,
+  rattacherAccidents,
   verifierTroncons,
   type LigneGeoJSON,
   type RouteDetail,
   type RouteResume,
+  type SectionsRoute,
   type Troncon,
 } from '@irap/shared';
 import express, { Router, type Response } from 'express';
@@ -17,6 +21,7 @@ import { exigerRole } from '../auth/middleware';
 import { repondreErreur } from '../erreurs';
 import { longueurKm, trancher } from '../geo/pk';
 import { Accident, Campaign, Route, Trafic } from '../models';
+import { lireValeurs } from '../parametres/parametres';
 import { lireTroncons, validerRoute } from './validation';
 
 const arrondi = (x: number, decimales: number) => Math.round(x * 10 ** decimales) / 10 ** decimales;
@@ -214,6 +219,27 @@ export function routesVoies(): Router {
       await Route.deleteOne({ _id: route._id });
       await Trafic.deleteMany({ route: route._id });
       res.status(204).end();
+    } catch (erreur) {
+      next(erreur);
+    }
+  });
+
+  // Sections d'analyse du risque et leurs accidents (US-404) : administrateur et consultant.
+  routeur.get('/:id/sections', exigerRole('administrateur', 'consultant'), async (req, res, next) => {
+    try {
+      const route = await charger(req.params.id);
+      if (!route) return introuvable(res);
+      const [valeurs, accidents] = await Promise.all([lireValeurs(), Accident.find({ route: route._id }).select('pk gravite').lean()]);
+      const longueur = valeurs['risque.longueur_section_km'] as number;
+      // Découpage calculé à chaque lecture : une nouvelle longueur redécoupe et rattache tout de suite.
+      const { sections, horsRoute } = rattacherAccidents(decouperSections(route, longueur), accidents);
+      const reponse: SectionsRoute = {
+        route: { id: String(route._id), nom: route.nom, pkDebut: route.pkDebut, pkFin: route.pkFin },
+        longueurKm: longueur,
+        sections,
+        horsRoute,
+      };
+      res.json(reponse);
     } catch (erreur) {
       next(erreur);
     }

@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { decouperSections, indexSection, rattacherAccidents } from './sections';
+
+describe('decouperSections', () => {
+  it('coupe tous les kilomètres à partir du PK de début', () => {
+    const s = decouperSections({ pkDebut: 0, pkFin: 3 }, 1);
+    expect(s).toEqual([
+      { numero: 1, pkDebut: 0, pkFin: 1, longueurKm: 1 },
+      { numero: 2, pkDebut: 1, pkFin: 2, longueurKm: 1 },
+      { numero: 3, pkDebut: 2, pkFin: 3, longueurKm: 1 },
+    ]);
+  });
+
+  it('la dernière section est plus courte et garde sa vraie longueur', () => {
+    const s = decouperSections({ pkDebut: 12.3, pkFin: 15.05 }, 1);
+    expect(s.map((x) => [x.pkDebut, x.pkFin, x.longueurKm])).toEqual([
+      [12.3, 13.3, 1],
+      [13.3, 14.3, 1],
+      [14.3, 15.05, 0.75],
+    ]);
+  });
+
+  it('une autre longueur donne un autre découpage, sans erreur d’arrondi', () => {
+    const s = decouperSections({ pkDebut: 0, pkFin: 1 }, 0.1);
+    expect(s).toHaveLength(10);
+    expect(s.at(-1)).toEqual({ numero: 10, pkDebut: 0.9, pkFin: 1, longueurKm: 0.1 });
+    expect(decouperSections({ pkDebut: 0, pkFin: 25 }, 2)).toHaveLength(13);
+  });
+
+  it('rien pour une longueur ou une route impossible', () => {
+    expect(decouperSections({ pkDebut: 0, pkFin: 3 }, 0)).toEqual([]);
+    expect(decouperSections({ pkDebut: 3, pkFin: 3 }, 1)).toEqual([]);
+  });
+});
+
+describe('rattacher les accidents par leur PK', () => {
+  const sections = decouperSections({ pkDebut: 0, pkFin: 2.5 }, 1);
+
+  it('un PK sur une limite va dans la section qui commence là ; le PK de fin dans la dernière', () => {
+    expect(indexSection(sections, 0)).toBe(0);
+    expect(indexSection(sections, 0.999)).toBe(0);
+    expect(indexSection(sections, 1)).toBe(1);
+    expect(indexSection(sections, 2.5)).toBe(2);
+    expect(indexSection(sections, 2.6)).toBeNull();
+  });
+
+  it('compte par section et par gravité, et signale les accidents hors route', () => {
+    const r = rattacherAccidents(sections, [
+      { pk: 0.4, gravite: 'deces' },
+      { pk: 0.9, gravite: 'blessure_grave' },
+      { pk: 2.2, gravite: 'blessure_legere' },
+      { pk: 7, gravite: 'deces' },
+    ]);
+    expect(r.sections.map((s) => s.accidents)).toEqual([
+      { total: 2, deces: 1, blessure_grave: 1, blessure_legere: 0 },
+      { total: 0, deces: 0, blessure_grave: 0, blessure_legere: 0 },
+      { total: 1, deces: 0, blessure_grave: 0, blessure_legere: 1 },
+    ]);
+    expect(r.horsRoute).toBe(1);
+  });
+});

@@ -87,6 +87,7 @@ const ACCES: LigneAcces[] = [
   // Routes (US-103) et tronçons (US-104) : lecture pour tout utilisateur connecté, écriture pour l'administrateur.
   { methode: 'GET', chemin: '/routes', acces: 'connecte' },
   { methode: 'GET', chemin: '/routes/:id', acces: 'connecte', appel: (c) => `/routes/${c.idRoute}` },
+  { methode: 'GET', chemin: '/routes/:id/sections', acces: ['administrateur', 'consultant'], appel: (c) => `/routes/${c.idRoute}/sections` },
   {
     methode: 'POST',
     chemin: '/routes',

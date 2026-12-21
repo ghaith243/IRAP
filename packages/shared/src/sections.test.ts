@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  NIVEAUX_RISQUE,
   avertissementPeriode,
+  classerSections,
   decouperSections,
   densiteAccidents,
   indexSection,
   lirePeriode,
   mesurerRisque,
+  niveauRisque,
   rattacherAccidents,
   risqueRapporteAuTrafic,
 } from './sections';
@@ -123,5 +126,36 @@ describe('densité et risque rapporté au trafic (US-406)', () => {
     const sansTrafic = mesurerRisque(sections, periode, []);
     expect(sansTrafic.every((s) => s.tmja === null && s.risqueTrafic === null && s.densite !== null)).toBe(true);
     expect(mesurerRisque(sections, null, []).every((s) => s.densite === null)).toBe(true);
+  });
+});
+
+describe('niveaux de risque (US-407)', () => {
+  const bornes = [0.1, 0.25, 0.5, 1];
+
+  it('premier intervalle qui contient la valeur : une borne atteinte fait monter d’un niveau', () => {
+    expect([0, 0.09, 0.1, 0.3, 0.5, 0.99, 1, 7].map((v) => niveauRisque(bornes, v))).toEqual([1, 1, 2, 3, 4, 4, 5, 5]);
+    expect(niveauRisque(bornes, null)).toBeNull();
+  });
+
+  it('5 niveaux, du vert au noir', () => {
+    expect(NIVEAUX_RISQUE.map((n) => n.nom)).toEqual(['vert', 'jaune', 'orange', 'rouge', 'noir']);
+  });
+
+  it('l’exemple du cahier des charges est rouge avec les bornes par défaut ; sans TMJA, pas de niveau de risque', () => {
+    const [s] = classerSections(
+      [
+        { densite: 0.8, risqueTrafic: risqueRapporteAuTrafic(4, 6000, 1, 5) },
+        { densite: 0, risqueTrafic: null },
+      ],
+      {
+        densite: bornes,
+        risqueTrafic: [0.05, 0.1, 0.2, 0.4],
+      },
+    );
+    expect(s!.niveaux).toEqual({ densite: 4, risqueTrafic: 4 });
+    expect(classerSections([{ densite: 0, risqueTrafic: null }], { densite: bornes, risqueTrafic: [0.05, 0.1, 0.2, 0.4] })[0]!.niveaux).toEqual({
+      densite: 1,
+      risqueTrafic: null,
+    });
   });
 });

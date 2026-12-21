@@ -1,8 +1,9 @@
 /**
  * Sections d'analyse du risque d'une route et leurs accidents, rattachés par leur PK (F4.4, US-404),
- * sur une période choisie, avec les F&SI et les FI (F4.5, US-405), la densité et le risque rapporté au trafic (F4.6, US-406).
+ * sur une période choisie, avec les F&SI et les FI (F4.5, US-405), la densité et le risque rapporté au trafic (F4.6, US-406),
+ * et leur niveau de risque en 5 couleurs (F4.7, US-407).
  */
-import type { SectionsRoute as Sections } from '@irap/shared';
+import { NIVEAUX_RISQUE, type NiveauRisque, type SectionsRoute as Sections } from '@irap/shared';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { appelApi } from '../api';
@@ -11,6 +12,23 @@ import { messageErreur } from '../erreurs';
 import { nombre, pk } from '../format';
 
 const km = (x: number) => x.toLocaleString('fr-FR', { maximumFractionDigits: 3 });
+const decimal = (x: number) => x.toLocaleString('fr-FR', { maximumFractionDigits: 3 });
+
+/** Pastille de couleur d'un niveau de risque, avec son nom en clair (la couleur seule ne suffit pas). */
+function Niveau({ niveau }: { niveau: NiveauRisque | null }) {
+  if (niveau === null) return null;
+  const n = NIVEAUX_RISQUE[niveau - 1]!;
+  return (
+    <span className="niveau-risque" title={n.libelle}>
+      <span className="pastille-niveau" style={{ background: n.couleur }} aria-hidden="true" />
+      {n.nom}
+    </span>
+  );
+}
+
+/** « vert < 0,1 ≤ jaune < 0,25 ≤ … ≤ noir » */
+const lireBornes = (bornes: readonly number[]) =>
+  NIVEAUX_RISQUE.map((n, i) => (i < bornes.length ? `${n.nom} < ${decimal(bornes[i]!)}` : `≥ ${decimal(bornes[i - 1]!)} ${n.nom}`)).join(' · ');
 
 export function SectionsRoute({ route }: { route: { id: string } }) {
   const { utilisateur } = useAuth();
@@ -124,6 +142,29 @@ export function SectionsRoute({ route }: { route: { id: string } }) {
           accidents par million de km parcourus. Le TMJA retenu est le plus récent de la période, sinon le plus proche.
         </p>
       )}
+      {donnees.periode && (
+        <div className="legende-niveaux">
+          <p>
+            {NIVEAUX_RISQUE.map((n) => (
+              <span key={n.niveau} className="niveau-risque">
+                <span className="pastille-niveau" style={{ background: n.couleur }} aria-hidden="true" />
+                {n.nom} : {n.libelle.toLowerCase()}
+              </span>
+            ))}
+          </p>
+          <p className="discret">
+            Densité : {lireBornes(donnees.bornes.densite)}. Risque rapporté au trafic : {lireBornes(donnees.bornes.risqueTrafic)}.
+            {admin ? (
+              <>
+                {' '}
+                Bornes provisoires, modifiables dans <Link to="/admin/parametres">Paramètres</Link>.
+              </>
+            ) : (
+              ' Bornes provisoires, en attendant la spécification iRAP.'
+            )}
+          </p>
+        </div>
+      )}
       {donnees.sansTmja > 0 && (
         <p className="avertissement" role="status">
           {donnees.sansTmja === donnees.sections.length ? 'Aucune section n’a de TMJA' : `${donnees.sansTmja} section${donnees.sansTmja > 1 ? 's' : ''} sans TMJA`} :
@@ -167,7 +208,9 @@ export function SectionsRoute({ route }: { route: { id: string } }) {
                 </td>
                 <td data-libelle="FI">{s.accidents.fi}</td>
                 <td data-libelle="Blessés légers">{s.accidents.blessure_legere}</td>
-                <td data-libelle="Densité (/km/an)">{nombre(s.densite, 2)}</td>
+                <td data-libelle="Densité (/km/an)" className="sans-coupure">
+                  {nombre(s.densite, 2)} <Niveau niveau={s.niveaux.densite} />
+                </td>
                 <td data-libelle="TMJA">
                   {s.tmja ? (
                     <>
@@ -177,7 +220,9 @@ export function SectionsRoute({ route }: { route: { id: string } }) {
                     <span className="discret">sans TMJA</span>
                   )}
                 </td>
-                <td data-libelle="Risque / trafic">{nombre(s.risqueTrafic, 2)}</td>
+                <td data-libelle="Risque / trafic" className="sans-coupure">
+                  {nombre(s.risqueTrafic, 2)} <Niveau niveau={s.niveaux.risqueTrafic} />
+                </td>
               </tr>
             ))}
           </tbody>

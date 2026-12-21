@@ -80,6 +80,11 @@ export const PARAMETRES_DEFAUT = {
 
   // Cartographie du risque (F4.4)
   'risque.longueur_section_km': 1,
+  // Niveaux de risque (F4.7) : bornes vert→jaune, jaune→orange, orange→rouge, rouge→noir (valeur < borne = niveau plus bas).
+  // Le cahier des charges ne les chiffre pas : valeurs provisoires, à reprendre de la spécification iRAP de cartographie du risque.
+  // Avec elles, l'exemple du cahier des charges (densité 0,8 ; risque 0,37) est « rouge ».
+  'niveaux.densite': [0.1, 0.25, 0.5, 1],
+  'niveaux.risque_trafic': [0.05, 0.1, 0.2, 0.4],
 } as const;
 
 export type CleParametre = keyof typeof PARAMETRES_DEFAUT;
@@ -180,6 +185,13 @@ export const GROUPES_PARAMETRES: readonly { titre: string; parametres: Partial<R
       'risque.longueur_section_km': 'Longueur d’une section d’analyse (km)',
     },
   },
+  {
+    titre: 'Niveaux de risque',
+    parametres: {
+      'niveaux.densite': 'Densité d’accidents (F&SI par km et par an)',
+      'niveaux.risque_trafic': 'Risque rapporté au trafic (F&SI par million de km parcourus)',
+    },
+  },
 ];
 
 export interface ChangementParametre {
@@ -223,7 +235,7 @@ export function verifierParametre(cle: CleParametre, valeur: unknown): { valeur:
     return valeur > 0 ? { valeur } : { erreur: 'Un nombre supérieur à 0 est attendu' };
   }
 
-  if (cle.startsWith('bandes.')) {
+  if (cle.startsWith('bandes.') || cle.startsWith('niveaux.')) {
     if (!estListe(valeur) || valeur.length !== 4 || !valeur.every(estNombre)) return { erreur: 'Quatre nombres sont attendus' };
     return valeur[0]! > 0 && croissant(valeur) ? { valeur: [...valeur] } : { erreur: 'Les bornes doivent être supérieures à 0 et de plus en plus grandes' };
   }

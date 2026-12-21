@@ -143,5 +143,42 @@ describe('densité et risque rapporté au trafic (US-406)', () => {
     expect(avec.sections[0].tmja).toEqual({ valeur: 6000, annee: 2019, portion: false });
     expect(avec.sections[0].densite).toBeCloseTo(0.8, 10);
     expect(avec.sections[0].risqueTrafic).toBeCloseTo(0.3653, 4);
+    // Bornes par défaut : l'exemple est « rouge » (niveau 4) pour les deux mesures.
+    expect(avec.sections[0].niveaux).toEqual({ densite: 4, risqueTrafic: 4 });
+    expect(sans.sections[0].niveaux).toEqual({ densite: 4, risqueTrafic: null });
+  });
+
+  it('niveaux (US-407) : des bornes modifiées changent le classement tout de suite', async () => {
+    const app = nouvelleApp();
+    const { cookie } = await connecterAvec(app, ['administrateur']);
+    const route = await Route.create({
+      nom: 'RL941',
+      classe: 'RL',
+      pkDebut: 0,
+      pkFin: 1,
+      trace: {
+        type: 'LineString',
+        coordinates: [
+          [10.5, 33.3],
+          [10.5, 33.308993],
+        ],
+      },
+    });
+    await Accident.create({ route: route._id, pk: 0.5, date: new Date('2020-01-01T00:00:00Z'), gravite: 'deces', usager: 'vehicule' });
+    const lire = async () =>
+      (
+        await request(app)
+          .get(`/api/v1/routes/${String(route._id)}/sections?debut=2020&fin=2020`)
+          .set('Cookie', cookie)
+      ).body;
+    expect((await lire()).sections[0].niveaux.densite).toBe(5); // densité 1 : noir avec les bornes par défaut
+    const r = await request(app)
+      .patch('/api/v1/parameters/niveaux.densite')
+      .set('Cookie', cookie)
+      .send({ valeur: [2, 3, 4, 5] });
+    expect(r.status).toBe(200);
+    const apres = await lire();
+    expect(apres.bornes.densite).toEqual([2, 3, 4, 5]);
+    expect(apres.sections[0].niveaux.densite).toBe(1);
   });
 });

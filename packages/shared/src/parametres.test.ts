@@ -32,6 +32,12 @@ describe('verifierParametre', () => {
     expect(verifierParametre('risque.longueur_section_km', 12)).toHaveProperty('erreur');
   });
 
+  it('bornes des niveaux de risque : quatre bornes strictement croissantes, comme les bandes', () => {
+    expect(verifierParametre('niveaux.densite', [0.2, 0.4, 0.6, 0.8])).toEqual({ valeur: [0.2, 0.4, 0.6, 0.8] });
+    expect(verifierParametre('niveaux.risque_trafic', [0.2, 0.1, 0.3, 0.4])).toHaveProperty('erreur');
+    expect(verifierParametre('niveaux.densite', [0.1, 0.2, 0.3])).toHaveProperty('erreur');
+  });
+
   it('facteurs : exactement les mêmes valeurs d’attribut, remises dans l’ordre', () => {
     expect(verifierParametre('ci.probabilite', { t_ou_x: 2, aucune: 0, giratoire: 0.4 })).toEqual({ valeur: { aucune: 0, giratoire: 0.4, t_ou_x: 2 } });
     expect(ok('ci.probabilite', { aucune: 0, giratoire: 0.4 })).toBe(false);

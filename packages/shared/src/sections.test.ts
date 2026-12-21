@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decouperSections, indexSection, rattacherAccidents } from './sections';
+import { avertissementPeriode, decouperSections, indexSection, lirePeriode, rattacherAccidents } from './sections';
 
 describe('decouperSections', () => {
   it('coupe tous les kilomètres à partir du PK de début', () => {
@@ -52,10 +52,30 @@ describe('rattacher les accidents par leur PK', () => {
       { pk: 7, gravite: 'deces' },
     ]);
     expect(r.sections.map((s) => s.accidents)).toEqual([
-      { total: 2, deces: 1, blessure_grave: 1, blessure_legere: 0 },
-      { total: 0, deces: 0, blessure_grave: 0, blessure_legere: 0 },
-      { total: 1, deces: 0, blessure_grave: 0, blessure_legere: 1 },
+      { total: 2, fsi: 2, fi: 1, deces: 1, blessure_grave: 1, blessure_legere: 0 },
+      { total: 0, fsi: 0, fi: 0, deces: 0, blessure_grave: 0, blessure_legere: 0 },
+      { total: 1, fsi: 0, fi: 0, deces: 0, blessure_grave: 0, blessure_legere: 1 },
     ]);
     expect(r.horsRoute).toBe(1);
+  });
+});
+
+describe('période d’analyse (US-405)', () => {
+  it('années de début et de fin, comptées en entier', () => {
+    expect(lirePeriode('2017', 2021, 2026)).toEqual({ periode: { debut: 2017, fin: 2021, nbAnnees: 5 } });
+    expect(lirePeriode(2020, 2020, 2026)).toEqual({ periode: { debut: 2020, fin: 2020, nbAnnees: 1 } });
+  });
+
+  it('refuse une fin avant le début, une année absente, future ou mal écrite', () => {
+    expect(lirePeriode(2021, 2017, 2026)).toHaveProperty('champs.fin');
+    expect(lirePeriode(undefined, 2021, 2026)).toHaveProperty('champs.debut');
+    expect(lirePeriode(2017, 2030, 2026)).toHaveProperty('champs.fin');
+    expect(lirePeriode('20a7', 2021, 2026)).toHaveProperty('champs.debut');
+  });
+
+  it('avertit sous 3 ans, pas à partir de 3 ans', () => {
+    expect(avertissementPeriode({ debut: 2020, fin: 2021, nbAnnees: 2 })).toContain('2 ans');
+    expect(avertissementPeriode({ debut: 2019, fin: 2021, nbAnnees: 3 })).toBeNull();
+    expect(avertissementPeriode(null)).toBeNull();
   });
 });

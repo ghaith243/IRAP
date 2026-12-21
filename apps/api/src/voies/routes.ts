@@ -1,16 +1,19 @@
 /**
  * Routes (US-103) et leurs tronçons (US-104) : GET /routes, GET /routes/:id, POST, PATCH, DELETE, PUT /:id/troncons.
  * Lecture pour tout utilisateur connecté (exigerConnexion, dans app.ts) ; écriture réservée à l'administrateur.
- * GET /routes/:id/sections (US-404) : administrateur et consultant.
+ * GET /routes/:id/sections?debut=&fin= (US-404, US-405) : administrateur et consultant.
  */
 import {
   ECART_LONGUEUR_MAX,
+  avertissementPeriode,
   decouperSections,
   ecartLongueur,
+  lirePeriode,
   rattacherAccidents,
   verifierTroncons,
   type LigneGeoJSON,
   type RouteDetail,
+  type Periode,
   type RouteResume,
   type SectionsRoute,
   type Troncon,
@@ -229,13 +232,29 @@ export function routesVoies(): Router {
     try {
       const route = await charger(req.params.id);
       if (!route) return introuvable(res);
-      const [valeurs, accidents] = await Promise.all([lireValeurs(), Accident.find({ route: route._id }).select('pk gravite').lean()]);
+      // Période (US-405) : les deux années, ou aucune (alors de la première à la dernière année d'accident).
+      const { debut, fin } = req.query;
+      let demandee: Periode | null = null;
+      if (debut !== undefined || fin !== undefined) {
+        const lue = lirePeriode(debut, fin);
+        if ('champs' in lue) return repondreErreur(res, 400, 'requete_invalide', 'Période invalide', lue.champs);
+        demandee = lue.periode;
+      }
+      const [valeurs, tous] = await Promise.all([lireValeurs(), Accident.find({ route: route._id }).select('pk gravite date').lean()]);
+      const annees = tous.map((a) => a.date.getUTCFullYear());
+      const anneesAccidents = annees.length > 0 ? { min: Math.min(...annees), max: Math.max(...annees) } : null;
+      const periode: Periode | null =
+        demandee ?? (anneesAccidents ? { debut: anneesAccidents.min, fin: anneesAccidents.max, nbAnnees: anneesAccidents.max - anneesAccidents.min + 1 } : null);
+      const accidents = periode ? tous.filter((a) => a.date.getUTCFullYear() >= periode.debut && a.date.getUTCFullYear() <= periode.fin) : [];
       const longueur = valeurs['risque.longueur_section_km'] as number;
       // Découpage calculé à chaque lecture : une nouvelle longueur redécoupe et rattache tout de suite.
       const { sections, horsRoute } = rattacherAccidents(decouperSections(route, longueur), accidents);
       const reponse: SectionsRoute = {
         route: { id: String(route._id), nom: route.nom, pkDebut: route.pkDebut, pkFin: route.pkFin },
         longueurKm: longueur,
+        periode,
+        anneesAccidents,
+        avertissement: avertissementPeriode(periode),
         sections,
         horsRoute,
       };

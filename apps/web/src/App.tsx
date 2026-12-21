@@ -13,6 +13,7 @@ import { CarteDesEtoiles } from './pages/CarteDesEtoiles';
 import { Connexion } from './pages/Connexion';
 import { MesPhotos } from './pages/MesPhotos';
 import { CampagnesPhotos } from './pages/CampagnesPhotos';
+import { Risque } from './pages/Risque';
 import { TestPwa } from './pages/TestPwa';
 import { Validation } from './pages/Validation';
 import { Visionneuse } from './pages/Visionneuse';
@@ -123,6 +124,9 @@ export function App() {
             <Route element={<RouteRole chemin="/etoiles" />}>
               <Route path="/etoiles" element={<CampagnesPhotos titre="Étoiles des campagnes" chemin="/etoiles" />} />
               <Route path="/etoiles/:id" element={<CarteDesEtoiles />} />
+            </Route>
+            <Route element={<RouteRole chemin="/risque" />}>
+              <Route path="/risque" element={<Risque />} />
             </Route>
             <Route element={<RouteRole chemin="/validation" />}>
               <Route path="/validation" element={<CampagnesPhotos titre="Campagnes à valider" chemin="/validation" />} />

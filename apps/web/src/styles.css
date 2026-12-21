@@ -1500,3 +1500,40 @@ table.barres td {
 .legende-barres {
   font-size: 0.85rem;
 }
+
+/* Croisement accidents × étoiles (US-410) */
+table.matrice-croisement {
+  border-collapse: separate;
+  border-spacing: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+table.matrice-croisement th {
+  text-align: left;
+  font-weight: 600;
+  padding: 0.25rem;
+}
+
+table.matrice-croisement td {
+  vertical-align: top;
+  width: 15rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--bord);
+  border-left-width: 6px;
+  border-radius: 6px;
+}
+
+table.matrice-croisement td .discret {
+  display: block;
+  font-size: 0.85rem;
+  margin-top: 0.25rem;
+}
+
+.nombre-case {
+  font-size: 1.4rem;
+}
+
+.liste-caches {
+  margin: 0.25rem 0 0.75rem;
+  padding-left: 1.25rem;
+}

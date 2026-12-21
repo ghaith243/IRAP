@@ -1,13 +1,14 @@
 /**
  * Routes (US-103) et leurs tronçons (US-104) : GET /routes, GET /routes/:id, POST, PATCH, DELETE, PUT /:id/troncons.
  * Lecture pour tout utilisateur connecté (exigerConnexion, dans app.ts) ; écriture réservée à l'administrateur.
- * GET /routes/:id/sections?debut=&fin= (US-404 à US-409) : administrateur et consultant.
+ * GET /routes/:id/sections?debut=&fin= (US-404 à US-410) : administrateur et consultant.
  */
 import {
   ECART_LONGUEUR_MAX,
   avertissementPeriode,
   classerSections,
   decouperSections,
+  etoilesDeSection,
   ecartLongueur,
   lirePeriode,
   mesurerRisque,
@@ -26,7 +27,7 @@ import mongoose from 'mongoose';
 import { exigerRole } from '../auth/middleware';
 import { repondreErreur } from '../erreurs';
 import { longueurKm, trancher } from '../geo/pk';
-import { Accident, Campaign, Route, Trafic } from '../models';
+import { Accident, Campaign, Route, Segment, Trafic } from '../models';
 import { lireValeurs } from '../parametres/parametres';
 import { lireTroncons, validerRoute } from './validation';
 
@@ -265,8 +266,25 @@ export function routesVoies(): Router {
       // Niveaux de risque (US-407) : bornes lues dans les paramètres, modifiables et historisées.
       const bornes = { densite: valeurs['niveaux.densite'] as number[], risqueTrafic: valeurs['niveaux.risque_trafic'] as number[] };
       // Portion du tracé de chaque section, pour la carte du risque (US-408).
+      // Étoiles des sections (US-410) : celles de la campagne la plus récente de la route qui a des étoiles calculées.
+      const campagnesNotees = await Segment.distinct('campagne', { calculeLe: { $ne: null } });
+      const campagne = await Campaign.findOne({ route: route._id, _id: { $in: campagnesNotees } })
+        .sort({ date: -1, _id: -1 })
+        .select('date sens')
+        .lean();
+      const segments = campagne
+        ? (await Segment.find({ campagne: campagne._id }).select('pkDebut pkFin calculeLe resultats.occupants.etoiles').lean()).map((g) => ({
+            pkDebut: g.pkDebut,
+            pkFin: g.pkFin,
+            occupants: g.calculeLe ? ((g.resultats as { occupants?: { etoiles?: number | null } } | null)?.occupants?.etoiles ?? null) : null,
+          }))
+        : [];
       const { trace } = enRoute(route);
-      const sections = classerSections(mesurees, bornes).map((s) => ({ ...s, geometrie: trancher(trace, route, s.pkDebut, s.pkFin) }));
+      const sections = classerSections(mesurees, bornes).map((s) => ({
+        ...s,
+        geometrie: trancher(trace, route, s.pkDebut, s.pkFin),
+        etoiles: etoilesDeSection(s, segments),
+      }));
       const reponse: SectionsRoute = {
         route: { id: String(route._id), nom: route.nom, pkDebut: route.pkDebut, pkFin: route.pkFin },
         longueurKm: longueur,
@@ -275,6 +293,7 @@ export function routesVoies(): Router {
         anneesAccidents,
         avertissement: avertissementPeriode(periode),
         sections,
+        campagneEtoiles: campagne ? { id: String(campagne._id), date: campagne.date.toISOString().slice(0, 10), sens: campagne.sens } : null,
         statistiques: statistiquesAccidents(
           accidents.map((a) => ({ annee: a.date.getUTCFullYear(), gravite: a.gravite, usager: a.usager })),
           periode,

@@ -1,7 +1,7 @@
 /**
  * Sections d'analyse du risque : découpage d'une route d'après ses PK, rattachement des accidents (F4.4, US-404),
  * période et F&SI (F4.5, US-405), densité et risque rapporté au trafic (F4.6, US-406), niveaux de risque (F4.7, US-407),
- * classement des sections et statistiques d'accidents (F4.9, US-409).
+ * classement des sections et statistiques d'accidents (F4.9, US-409), croisement accidents × étoiles (F4.10, US-410).
  */
 import { GRAVITES, USAGERS, type Gravite, type LigneGeoJSON, type Usager } from './domaine';
 import { tmjaRetenu } from './trafic';
@@ -90,6 +90,8 @@ export interface SectionsRoute {
   sections: SectionCarte[];
   /** Bornes des niveaux utilisées (paramètres niveaux.densite et niveaux.risque_trafic). */
   bornes: { densite: number[]; risqueTrafic: number[] };
+  /** Campagne dont les étoiles servent au croisement (US-410) : la plus récente de la route qui a des étoiles calculées. */
+  campagneEtoiles: { id: string; date: string; sens: string } | null;
   /** Accidents de la période par année, gravité et catégorie d'usager (US-409). */
   statistiques: StatistiquesAccidents;
   /** Données du jeu fictif utilisées (US-412) : à signaler partout où elles servent. */
@@ -193,7 +195,7 @@ export type SectionClassee = SectionRisque & {
 };
 
 /** Une section prête pour la carte du risque (US-408) : sa portion du tracé, null si le tracé ne la couvre pas. */
-export type SectionCarte = SectionClassee & { geometrie: LigneGeoJSON | null };
+export type SectionCarte = SectionClassee & { geometrie: LigneGeoJSON | null; etoiles: EtoilesSection };
 
 /** Ajoute à chaque section son niveau pour la densité et pour le risque rapporté au trafic (null si la mesure manque). */
 export function classerSections<S extends Pick<SectionRisque, 'densite' | 'risqueTrafic'> & Partial<Pick<SectionRisque, 'fi'>>>(
@@ -259,4 +261,59 @@ export function statistiquesAccidents(
     if (fsi) parUsager.fsi[a.usager]++;
   }
   return { parAnnee, parGravite, parUsager };
+}
+
+/**
+ * Étoiles d'une section de 1 km, d'après les segments de 100 m qui la recouvrent (règle de conception, US-410) :
+ * pour les occupants, la section est « 1 ou 2 étoiles » si plus de la moitié de sa longueur l'est. Elle n'est pas classée
+ * (null) tant que moins de la moitié de sa longueur a des étoiles calculées.
+ */
+export interface EtoilesSection {
+  /** Longueur couverte par des segments notés (occupants). */
+  kmNotes: number;
+  /** Longueur couverte par des segments à 1 ou 2 étoiles (occupants). */
+  kmFaibles: number;
+  classe: 'faibles' | 'bonnes' | null;
+}
+
+export function etoilesDeSection(
+  section: Pick<SectionAnalyse, 'pkDebut' | 'pkFin' | 'longueurKm'>,
+  segments: readonly { pkDebut: number; pkFin: number; occupants: number | null }[],
+): EtoilesSection {
+  let notes = 0;
+  let faibles = 0;
+  for (const s of segments) {
+    const commun = Math.min(s.pkFin, section.pkFin) - Math.max(s.pkDebut, section.pkDebut);
+    if (commun <= 0 || s.occupants === null) continue;
+    notes += commun;
+    if (s.occupants <= 2) faibles += commun;
+  }
+  const moitie = section.longueurKm / 2;
+  const km = (x: number) => Math.round(x * 1000) / 1000;
+  return { kmNotes: km(notes), kmFaibles: km(faibles), classe: notes < moitie ? null : faibles > moitie ? 'faibles' : 'bonnes' };
+}
+
+/** Les 4 cases du croisement (cahier des charges §3.4). */
+export const CASES_CROISEMENT = {
+  danger_confirme: { titre: 'Danger confirmé', accidents: 'beaucoup', etoiles: '1 ou 2 étoiles', lecture: 'beaucoup d’accidents et une route mal notée' },
+  risque_cache: { titre: 'Risque caché', accidents: 'peu', etoiles: '1 ou 2 étoiles', lecture: 'peu d’accidents connus, mais une route dangereuse' },
+  comportement: {
+    titre: 'Comportement',
+    accidents: 'beaucoup',
+    etoiles: '3 étoiles ou plus',
+    lecture: 'beaucoup d’accidents sur une route bien notée : le comportement des usagers ?',
+  },
+  peu_risquee: { titre: 'Peu risquée', accidents: 'peu', etoiles: '3 étoiles ou plus', lecture: 'peu d’accidents et une route bien notée' },
+} as const;
+export type CaseCroisement = keyof typeof CASES_CROISEMENT;
+
+/** « Beaucoup d'accidents » : niveau orange ou plus pour la mesure choisie (règle de conception, US-410). */
+export const NIVEAU_BEAUCOUP_ACCIDENTS = 3;
+
+/** La case d'une section, ou null si elle n'a pas encore d'étoiles, ou pas de niveau pour cette mesure (pas de TMJA). */
+export function caseCroisement(niveau: NiveauRisque | null, etoiles: EtoilesSection): CaseCroisement | null {
+  if (niveau === null || etoiles.classe === null) return null;
+  const beaucoup = niveau >= NIVEAU_BEAUCOUP_ACCIDENTS;
+  if (etoiles.classe === 'faibles') return beaucoup ? 'danger_confirme' : 'risque_cache';
+  return beaucoup ? 'comportement' : 'peu_risquee';
 }

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   NIVEAUX_RISQUE,
+  caseCroisement,
+  etoilesDeSection,
   avertissementPeriode,
   classerSections,
   decouperSections,
@@ -220,5 +222,31 @@ describe('statistiques d’accidents (US-409)', () => {
     expect(s.parGravite).toEqual({ deces: 1, blessure_grave: 1, blessure_legere: 1 });
     expect(s.parUsager).toMatchObject({ pieton: 2, vehicule: 1, motocycliste: 0, cycliste: 0 });
     expect(s.parUsager.fsi.pieton).toBe(2);
+  });
+});
+
+describe('croisement accidents × étoiles (US-410)', () => {
+  const section = { pkDebut: 2, pkFin: 3, longueurKm: 1 };
+  const segments = (etoiles: (number | null)[]) => etoiles.map((occupants, i) => ({ pkDebut: 2 + i / 10, pkFin: 2 + (i + 1) / 10, occupants }));
+
+  it('« 1 ou 2 étoiles » si plus de la moitié de la longueur l’est, pour les occupants', () => {
+    expect(etoilesDeSection(section, segments([1, 2, 2, 1, 2, 2, 3, 4, 3, 3]))).toEqual({ kmNotes: 1, kmFaibles: 0.6, classe: 'faibles' });
+    expect(etoilesDeSection(section, segments([1, 2, 2, 1, 2, 3, 3, 4, 3, 3])).classe).toBe('bonnes');
+  });
+
+  it('pas classée tant que moins de la moitié de la section a des étoiles ; seule la partie commune d’un segment compte', () => {
+    expect(etoilesDeSection(section, segments([1, 1, 1, 1, null, null, null, null, null, null]))).toEqual({ kmNotes: 0.4, kmFaibles: 0.4, classe: null });
+    expect(etoilesDeSection(section, [{ pkDebut: 1.5, pkFin: 2.6, occupants: 1 }])).toEqual({ kmNotes: 0.6, kmFaibles: 0.6, classe: 'faibles' });
+  });
+
+  it('les 4 cases : « beaucoup d’accidents » à partir du niveau orange', () => {
+    const faibles = { kmNotes: 1, kmFaibles: 1, classe: 'faibles' as const };
+    const bonnes = { kmNotes: 1, kmFaibles: 0, classe: 'bonnes' as const };
+    expect(caseCroisement(3, faibles)).toBe('danger_confirme');
+    expect(caseCroisement(2, faibles)).toBe('risque_cache');
+    expect(caseCroisement(5, bonnes)).toBe('comportement');
+    expect(caseCroisement(1, bonnes)).toBe('peu_risquee');
+    expect(caseCroisement(null, faibles)).toBeNull();
+    expect(caseCroisement(4, { kmNotes: 0, kmFaibles: 0, classe: null })).toBeNull();
   });
 });

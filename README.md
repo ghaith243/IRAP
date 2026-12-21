@@ -294,6 +294,18 @@ Sous la carte du risque :
 
 Les statistiques sont dans la réponse de `GET /routes/:id/sections` (`statistiques`) ; le classement est calculé par `plusRisquees` (`packages/shared/src/sections.ts`).
 
+## Croisement accidents × étoiles : le risque caché (US-410)
+
+Sous le classement, une matrice de 4 cases compte les sections : danger confirmé (beaucoup d'accidents, 1 ou 2 étoiles), **risque caché** (peu d'accidents, 1 ou 2 étoiles), comportement (beaucoup d'accidents, 3 étoiles ou plus), peu risquée. Puis la liste et la carte des sections à risque caché.
+
+Règles de conception :
+
+- les étoiles sont celles des **occupants**, dans la campagne la plus récente de la route qui a des étoiles calculées ;
+- une section est « 1 ou 2 étoiles » si **plus de la moitié de sa longueur** l'est (segments de 100 m, partie commune seulement) ; elle n'est pas classée tant que moins de la moitié de sa longueur a des étoiles ;
+- « beaucoup d'accidents » : **niveau orange ou plus** pour la mesure choisie sur la carte.
+
+Le croisement n'est utile que si la campagne est validée sur une bonne partie de la route.
+
 ## Jeu fictif d'accidents et de TMJA (US-412)
 
 Pour tester la cartographie du risque sans les données de l'ONSR :

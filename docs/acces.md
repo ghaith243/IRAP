@@ -70,6 +70,7 @@ Cacher un lien du menu ne protège rien : l'API refuse (403) et la page aussi.
 | `/collecte`, `/collecte/:id`, `/collecte/:id/photos` (« Mes photos ») | collecteur seulement |
 | `/photos`, `/photos/:id` (carte et visionneuse) | valideur ou consultant |
 | `/etoiles`, `/etoiles/:id` (carte des étoiles) | consultant |
+| `/risque` (sections d'analyse et accidents par période) | consultant |
 | `/validation`, `/validation/:id` (photo et 8 attributs d'un segment) | valideur |
 | `/annotation` (images d'entraînement) | valideur (annote) ou administrateur (avancement et export) |
 | `/admin/campagnes`, `/admin/campagnes/nouvelle`, `/admin/campagnes/:id` | administrateur |

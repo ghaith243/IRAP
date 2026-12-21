@@ -250,6 +250,15 @@ Sur la fiche d'une route, la section « Sections d'analyse du risque » montre l
 - Chaque accident va dans la section qui contient son PK ; un PK sur une limite va dans la section qui commence là, le PK de fin de la route dans la dernière.
 - Le découpage est recalculé à chaque lecture (`GET /routes/:id/sections`, administrateur et consultant) : une nouvelle longueur redécoupe et rattache tout de suite, sans rien recalculer à la main.
 
+## Période d'analyse, F&SI et FI (US-405)
+
+Le consultant ouvre **Risque** dans le menu, choisit une route et une période (années de début et de fin, comptées en entier). L'administrateur a le même choix sur la fiche de la route.
+
+- Par défaut, la période va de la première à la dernière année d'accident de la route.
+- Par section : les accidents de la période, les **F&SI** (décès et blessures graves) et les **FI** (décès seuls), comme dans le rapport de l'ONSR.
+- Sous 3 ans, un avertissement rappelle qu'un seul accident de plus peut changer le niveau d'une section.
+- API : `GET /routes/:id/sections?debut=2017&fin=2021` (les deux années, ou aucune).
+
 ## Étoiles (US-301, US-302)
 
 Chaque segment validé reçoit un score (SRS) et de 1 à 5 étoiles pour les occupants, les motocyclistes, les piétons et les cyclistes. Le calcul est un module pur, `packages/shared/src/etoiles.ts`, testé avec les dix exemples du cahier des charges.

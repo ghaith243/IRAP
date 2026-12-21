@@ -1,4 +1,4 @@
-/** Sections d'analyse du risque : découpage d'une route d'après ses PK, et rattachement des accidents (F4.4, US-404). */
+/** Sections d'analyse du risque : découpage d'une route d'après ses PK, rattachement des accidents (F4.4, US-404), période et F&SI (F4.5, US-405). */
 import type { Gravite } from './domaine';
 
 /** Bornes du paramètre risque.longueur_section_km : plus court, une section n'a presque jamais d'accident ; plus long, on ne voit plus où ils sont. */
@@ -37,15 +37,51 @@ export function indexSection(sections: readonly SectionAnalyse[], pk: number): n
   return i === -1 ? sections.length - 1 : i;
 }
 
-/** Une section avec ses accidents (GET /routes/:id/sections). Tous les accidents, sans période : la période arrive avec US-405. */
+/** Une section avec ses accidents de la période (GET /routes/:id/sections). */
 export interface SectionAvecAccidents extends SectionAnalyse {
-  accidents: Record<Gravite, number> & { total: number };
+  /** fsi : décès et blessures graves (F&SI) ; fi : décès seuls (FI), comme dans le rapport de l'ONSR. */
+  accidents: Record<Gravite, number> & { total: number; fsi: number; fi: number };
+}
+
+/** En dessous, un seul accident de plus peut changer le niveau d'une section (cahier des charges §3.4). */
+export const PERIODE_CONSEILLEE_ANS = 3;
+export const ANNEE_ACCIDENT_MIN = 1990;
+
+export interface Periode {
+  debut: number;
+  fin: number;
+  /** fin − début + 1 : les deux années comptent en entier. */
+  nbAnnees: number;
+}
+
+/** Contrôle les années de début et de fin d'une période d'analyse (années entières, début ≤ fin). */
+export function lirePeriode(debut: unknown, fin: unknown, anneeCourante = new Date().getFullYear()): { periode: Periode } | { champs: Record<string, string> } {
+  const lire = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && /^\s*\d{4}\s*$/.test(v) ? Number(v) : NaN);
+  const d = lire(debut);
+  const f = lire(fin);
+  const champs: Record<string, string> = {};
+  const hors = (a: number) => !Number.isInteger(a) || a < ANNEE_ACCIDENT_MIN || a > anneeCourante;
+  if (hors(d)) champs.debut = `Une année de ${ANNEE_ACCIDENT_MIN} à ${anneeCourante} est attendue`;
+  if (hors(f)) champs.fin = `Une année de ${ANNEE_ACCIDENT_MIN} à ${anneeCourante} est attendue`;
+  else if (!hors(d) && f < d) champs.fin = 'L’année de fin doit être égale ou postérieure à l’année de début';
+  return Object.keys(champs).length > 0 ? { champs } : { periode: { debut: d, fin: f, nbAnnees: f - d + 1 } };
+}
+
+/** Avertissement à afficher pour une période trop courte, sinon null. */
+export function avertissementPeriode(periode: Periode | null): string | null {
+  if (!periode || periode.nbAnnees >= PERIODE_CONSEILLEE_ANS) return null;
+  return `La période ne couvre que ${periode.nbAnnees} an${periode.nbAnnees > 1 ? 's' : ''} : au moins ${PERIODE_CONSEILLEE_ANS} ans sont conseillés, car un seul accident de plus peut changer le niveau d'une section.`;
 }
 
 export interface SectionsRoute {
   route: { id: string; nom: string; pkDebut: number; pkFin: number };
   /** Paramètre risque.longueur_section_km au moment de la lecture. */
   longueurKm: number;
+  /** Période demandée, ou par défaut de la première à la dernière année d'accident ; null s'il n'y a aucun accident. */
+  periode: Periode | null;
+  /** Première et dernière années des accidents de la route, toutes périodes confondues. */
+  anneesAccidents: { min: number; max: number } | null;
+  avertissement: string | null;
   sections: SectionAvecAccidents[];
   /** Accidents dont le PK sort de la route (ne devrait pas arriver : la route ne peut pas être raccourcie). */
   horsRoute: number;
@@ -56,7 +92,7 @@ export function rattacherAccidents(
   sections: readonly SectionAnalyse[],
   accidents: readonly { pk: number; gravite: Gravite }[],
 ): { sections: SectionAvecAccidents[]; horsRoute: number } {
-  const resultat = sections.map((s) => ({ ...s, accidents: { total: 0, deces: 0, blessure_grave: 0, blessure_legere: 0 } }));
+  const resultat = sections.map((s) => ({ ...s, accidents: { total: 0, fsi: 0, fi: 0, deces: 0, blessure_grave: 0, blessure_legere: 0 } }));
   let horsRoute = 0;
   for (const a of accidents) {
     const i = indexSection(sections, a.pk);
@@ -65,7 +101,10 @@ export function rattacherAccidents(
       continue;
     }
     resultat[i]!.accidents.total++;
-    resultat[i]!.accidents[a.gravite]++;
+    const compte = resultat[i]!.accidents;
+    compte[a.gravite]++;
+    if (a.gravite === 'deces' || a.gravite === 'blessure_grave') compte.fsi++;
+    if (a.gravite === 'deces') compte.fi++;
   }
   return { sections: resultat, horsRoute };
 }

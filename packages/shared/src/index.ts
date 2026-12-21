@@ -9,5 +9,6 @@ export * from './parametres';
 export * from './photos';
 export * from './routes';
 export * from './trace';
+export * from './trafic';
 export * from './troncons';
 export * from './validation';

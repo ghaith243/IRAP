@@ -1,5 +1,6 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { routesAccidents } from './accidents/routes';
+import { routesTrafic } from './trafic/routes';
 import { routesAnnotation } from './annotation/routes';
 import type { ConfigAuth } from './auth/configuration';
 import { exigerConnexion, exigerRole } from './auth/middleware';
@@ -101,6 +102,9 @@ export function createApp(auth: ConfigAuth, deps: Dependances = { verifierIA }) 
   api.use('/accidents', exigerBase, exigerConnexion(auth), exigerRole('administrateur'), routesAccidents());
 
   // Paramètres du calcul (US-306), avec historique.
+  // TMJA (US-403) : administrateur.
+  api.use('/traffic', exigerBase, exigerConnexion(auth), exigerRole('administrateur'), routesTrafic());
+
   api.use('/parameters', exigerBase, exigerConnexion(auth), exigerRole('administrateur'), routesParametres());
 
   app.use('/api/v1', api);

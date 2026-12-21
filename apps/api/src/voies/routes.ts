@@ -16,7 +16,7 @@ import mongoose from 'mongoose';
 import { exigerRole } from '../auth/middleware';
 import { repondreErreur } from '../erreurs';
 import { longueurKm, trancher } from '../geo/pk';
-import { Accident, Campaign, Route } from '../models';
+import { Accident, Campaign, Route, Trafic } from '../models';
 import { lireTroncons, validerRoute } from './validation';
 
 const arrondi = (x: number, decimales: number) => Math.round(x * 10 ** decimales) / 10 ** decimales;
@@ -176,6 +176,14 @@ export function routesVoies(): Router {
       if (touche && refusLongueur(res, trace, pkDebut, pkFin)) return;
       const horsRoute = touche ? await Accident.countDocuments({ route: route._id, $or: [{ pk: { $lt: pkDebut } }, { pk: { $gt: pkFin } }] }) : 0;
       if (horsRoute > 0) return reponseAccidents(res, horsRoute, 'Avec ces PK, des accidents seraient hors de la route');
+      const traficHors = touche
+        ? await Trafic.countDocuments({ route: route._id, pkDebut: { $ne: null }, $or: [{ pkDebut: { $lt: pkDebut } }, { pkFin: { $gt: pkFin } }] })
+        : 0;
+      if (traficHors > 0) {
+        return repondreErreur(res, 409, 'route_avec_trafic', `Avec ces PK, ${traficHors} mesure${traficHors > 1 ? 's' : ''} de TMJA serai${traficHors > 1 ? 'en' : ''}t hors de la route`, {
+          nbTrafic: traficHors,
+        });
+      }
 
       try {
         const apres = await Route.findByIdAndUpdate(
@@ -202,8 +210,9 @@ export function routesVoies(): Router {
       if (nbCampagnes > 0) return reponseCampagnes(res, nbCampagnes, 'La route ne peut pas être supprimée');
       const nbAccidents = await Accident.countDocuments({ route: route._id });
       if (nbAccidents > 0) return reponseAccidents(res, nbAccidents, 'La route ne peut pas être supprimée');
-      // Les tronçons sont intégrés à la route : ils partent avec elle.
+      // Les tronçons sont intégrés à la route : ils partent avec elle, comme ses mesures de TMJA.
       await Route.deleteOne({ _id: route._id });
+      await Trafic.deleteMany({ route: route._id });
       res.status(204).end();
     } catch (erreur) {
       next(erreur);

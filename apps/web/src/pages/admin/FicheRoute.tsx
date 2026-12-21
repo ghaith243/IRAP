@@ -16,6 +16,7 @@ import { messageErreur, nombreOuNull } from '../../erreurs';
 import { nombre } from '../../format';
 import { Carte } from '../../routes/Carte';
 import { ZoneGeoJson } from '../../routes/ZoneGeoJson';
+import { TraficRoute } from '../../trafic/TraficRoute';
 import { EditeurTroncons } from './EditeurTroncons';
 import { ComparaisonLongueur } from './NouvelleRoute';
 
@@ -229,6 +230,8 @@ export function FicheRoute() {
       )}
 
       <EditeurTroncons key={route.id} route={route} surEnregistre={setRoute} />
+
+      <TraficRoute key={`trafic-${route.id}`} route={route} />
     </section>
   );
 }

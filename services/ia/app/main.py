@@ -1,12 +1,12 @@
 """Service IA de la plateforme iRAP Médenine.
 
-Sprint 4 (story IA-204) : exécution du modèle EfficientNet-B0 multi-têtes exporté en ONNX.
+Sprint 4 (story IA-204 & US-211) : exécution du modèle EfficientNet-B0 multi-têtes exporté en ONNX
+avec application de la règle du plan B selon la précision mesurée.
 Respecte exactement le contrat d'API du service simulé (TS-05).
 """
 
 import hashlib
 import io
-import os
 import random
 from pathlib import Path
 
@@ -17,6 +17,7 @@ from PIL import Image
 from pydantic import BaseModel, Field
 
 from app.attributs import ATTRIBUTS
+from app.plan_b import appliquer_plan_b
 
 CHEMIN_MODELE = Path(__file__).resolve().parent.parent / "models" / "irap_efficientnet_b0.onnx"
 TAILLE_IMAGE = 224  # Adapte à 256 ou autre si ton entraînement Colab utilisait une autre taille
@@ -39,13 +40,15 @@ else:
 app = FastAPI(
     title="Service IA · iRAP Médenine",
     version="1.0.0",
-    description="Propose les 8 attributs de la route à partir d'une photo (modèle ONNX).",
+    description="Propose les 8 attributs de la route à partir d'une photo (modèle ONNX) avec règle du plan B.",
 )
 
 
 class ValeurProposee(BaseModel):
     value: str = Field(description="Valeur proposée, toujours dans la liste autorisée de l'attribut")
     confidence: float = Field(ge=0, le=1, description="Score de confiance entre 0 et 1")
+    statut_ia: str = Field(default="non_evalue", description="fiable | plan_b_manuel | non_evalue (US-211)")
+    plan_b: bool = Field(default=True, description="True si le valideur doit vérifier manuellement (US-211)")
 
 
 class Prediction(BaseModel):
@@ -75,11 +78,26 @@ def preparer_image(contenu: bytes) -> np.ndarray:
     return x
 
 
+def enrichir_avec_plan_b(brut: dict[str, dict]) -> dict[str, ValeurProposee]:
+    """Applique la règle du plan B (US-211) et retourne le dict au format Pydantic."""
+    analyse = appliquer_plan_b(brut)
+    resultat: dict[str, ValeurProposee] = {}
+    for attr, info in analyse.items():
+        pred = info["prediction"]
+        resultat[attr] = ValeurProposee(
+            value=pred["value"],
+            confidence=pred["confidence"],
+            statut_ia=info["statut_ia"],
+            plan_b=info["plan_b"],
+        )
+    return resultat
+
+
 def predire_onnx(image: bytes) -> Prediction:
     x = preparer_image(image)
     sorties = session_onnx.run(output_names, {input_name: x})
 
-    attributs_res: dict[str, ValeurProposee] = {}
+    attributs_brut: dict[str, dict] = {}
     for nom_tete, sortie in zip(output_names, sorties):
         probs = softmax(sortie[0])
         idx_classe = int(np.argmax(probs))
@@ -91,19 +109,19 @@ def predire_onnx(image: bytes) -> Prediction:
         else:
             valeur = valeurs_autorisees[0] if valeurs_autorisees else str(idx_classe)
 
-        attributs_res[nom_tete] = ValeurProposee(value=valeur, confidence=confiance)
+        attributs_brut[nom_tete] = {"value": valeur, "confidence": confiance}
 
-    return Prediction(modelVersion=VERSION_MODELE, attributes=attributs_res)
+    return Prediction(modelVersion=VERSION_MODELE, attributes=enrichir_avec_plan_b(attributs_brut))
 
 
 def predire_simule(image: bytes) -> Prediction:
     """Fallback reproductible si le fichier ONNX n'est pas trouvé."""
     tirage = random.Random(hashlib.sha256(image).hexdigest())
-    attributs = {
-        code: ValeurProposee(value=tirage.choice(valeurs), confidence=round(tirage.uniform(0.5, 0.99), 2))
+    attributs_brut = {
+        code: {"value": tirage.choice(valeurs), "confidence": round(tirage.uniform(0.5, 0.99), 2)}
         for code, valeurs in ATTRIBUTS.items()
     }
-    return Prediction(modelVersion=VERSION_MODELE, attributes=attributs)
+    return Prediction(modelVersion=VERSION_MODELE, attributes=enrichir_avec_plan_b(attributs_brut))
 
 
 @app.get("/health", response_model=Sante)

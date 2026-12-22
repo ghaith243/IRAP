@@ -1,28 +1,45 @@
 """Service IA de la plateforme iRAP Médenine.
 
-Sprint 0 (story TS-05) : modèle SIMULÉ. Il respecte exactement le contrat du futur vrai modèle
-(EfficientNet ou MobileNet exporté en ONNX, story IA-204), ce qui permet de coder la validation
-et le calcul des étoiles sans attendre l'entraînement.
-
-Les valeurs renvoyées sont tirées au hasard, mais toujours les mêmes pour une même image
-(le tirage dépend de l'empreinte de l'image) : les tests et les démos sont reproductibles.
+Sprint 4 (story IA-204) : exécution du modèle EfficientNet-B0 multi-têtes exporté en ONNX.
+Respecte exactement le contrat d'API du service simulé (TS-05).
 """
 
 import hashlib
+import io
+import os
 import random
+from pathlib import Path
 
+import numpy as np
+import onnxruntime as ort
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from PIL import Image
 from pydantic import BaseModel, Field
 
 from app.attributs import ATTRIBUTS
 
-MODE = "simule"
-VERSION_MODELE = "simule-0.1"
+CHEMIN_MODELE = Path(__file__).resolve().parent.parent / "models" / "irap_efficientnet_b0.onnx"
+TAILLE_IMAGE = 224  # Adapte à 256 ou autre si ton entraînement Colab utilisait une autre taille
+
+# Chargement du modèle ONNX au démarrage
+session_onnx = None
+input_name = None
+output_names: list[str] = []
+
+if CHEMIN_MODELE.exists():
+    session_onnx = ort.InferenceSession(str(CHEMIN_MODELE), providers=["CPUExecutionProvider"])
+    input_name = session_onnx.get_inputs()[0].name
+    output_names = [o.name for o in session_onnx.get_outputs()]
+    MODE = "onnx"
+    VERSION_MODELE = "efficientnet-b0-onnx-1.0"
+else:
+    MODE = "simule"
+    VERSION_MODELE = "simule-0.1"
 
 app = FastAPI(
     title="Service IA · iRAP Médenine",
-    version="0.1.0",
-    description="Propose les 8 attributs de la route à partir d'une photo. Sprint 0 : modèle simulé.",
+    version="1.0.0",
+    description="Propose les 8 attributs de la route à partir d'une photo (modèle ONNX).",
 )
 
 
@@ -42,8 +59,45 @@ class Sante(BaseModel):
     modelVersion: str
 
 
+def softmax(logits: np.ndarray) -> np.ndarray:
+    e_x = np.exp(logits - np.max(logits))
+    return e_x / e_x.sum()
+
+
+def preparer_image(contenu: bytes) -> np.ndarray:
+    """Convertit les bytes d'une image en tenseur (1, 3, H, W) normalisé ImageNet."""
+    img = Image.open(io.BytesIO(contenu)).convert("RGB").resize((TAILLE_IMAGE, TAILLE_IMAGE))
+    x = np.array(img, dtype=np.float32) / 255.0
+    mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
+    std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+    x = (x - mean) / std
+    x = np.transpose(x, (2, 0, 1))[np.newaxis, ...]
+    return x
+
+
+def predire_onnx(image: bytes) -> Prediction:
+    x = preparer_image(image)
+    sorties = session_onnx.run(output_names, {input_name: x})
+
+    attributs_res: dict[str, ValeurProposee] = {}
+    for nom_tete, sortie in zip(output_names, sorties):
+        probs = softmax(sortie[0])
+        idx_classe = int(np.argmax(probs))
+        confiance = round(float(probs[idx_classe]), 2)
+
+        valeurs_autorisees = ATTRIBUTS.get(nom_tete, [])
+        if idx_classe < len(valeurs_autorisees):
+            valeur = valeurs_autorisees[idx_classe]
+        else:
+            valeur = valeurs_autorisees[0] if valeurs_autorisees else str(idx_classe)
+
+        attributs_res[nom_tete] = ValeurProposee(value=valeur, confidence=confiance)
+
+    return Prediction(modelVersion=VERSION_MODELE, attributes=attributs_res)
+
+
 def predire_simule(image: bytes) -> Prediction:
-    """Tirage reproductible : même image, même résultat."""
+    """Fallback reproductible si le fichier ONNX n'est pas trouvé."""
     tirage = random.Random(hashlib.sha256(image).hexdigest())
     attributs = {
         code: ValeurProposee(value=tirage.choice(valeurs), confidence=round(tirage.uniform(0.5, 0.99), 2))
@@ -64,4 +118,11 @@ async def predire(image: UploadFile = File(description="Photo de la route (JPEG 
     contenu = await image.read()
     if not contenu:
         raise HTTPException(status_code=400, detail="Image vide")
+
+    if session_onnx is not None:
+        try:
+            return predire_onnx(contenu)
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Erreur lors de l'inférence ONNX : {e}")
+
     return predire_simule(contenu)

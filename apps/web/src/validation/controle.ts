@@ -30,8 +30,9 @@ export const LIBELLE_BADGE: Record<Badge, string> = {
 };
 
 /** D'où vient la valeur affichée. « Validé » seulement quand un valideur l'a déjà enregistrée. */
-export function badge(a: AttributSegment, valeur: string | undefined, seuil: number): Badge {
+export function badge(a: AttributSegment, valeur: string | undefined, seuil: number, inutilisable = false): Badge {
   if (valeur === undefined) return 'a_saisir';
+  if (inutilisable) return 'manuel';
   const origine = origineDecision(a.valeurIA, valeur);
   if (origine === 'manuelle') return 'manuel';
   if (origine === 'corrigee') return 'corrige';

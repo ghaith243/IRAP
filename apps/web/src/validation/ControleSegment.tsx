@@ -24,6 +24,9 @@ export function ControleSegment({ id, seuil, brouillons, surDecision }: Props) {
   /** Photos affichées ou en erreur : on ne valide pas un segment dont on n'a vu aucune photo. */
   const [image, setImage] = useState<'attente' | 'vue' | 'erreur'>('attente');
   const [envoi, setEnvoi] = useState(false);
+  const [inutilisable, setInutilisable] = useState(false);
+  /** Numéro du segment voisin affiché à la place de la photo (US-209). */
+  const [voisin, setVoisin] = useState<number | null>(null);
   // Lu par le clavier : deux appuis rapides sur V n'envoient qu'une décision.
   const occupe = useRef(false);
   const ouvertLe = useRef<number | null>(null);
@@ -31,6 +34,7 @@ export function ControleSegment({ id, seuil, brouillons, surDecision }: Props) {
   const afficher = useCallback(
     (lu: SegmentDetail) => {
       setSegment(lu);
+      setInutilisable(lu.photoInutilisable);
       setChoix({ ...choixInitial(lu.attributs), ...brouillons.get(id) });
     },
     [id, brouillons],
@@ -51,8 +55,17 @@ export function ControleSegment({ id, seuil, brouillons, surDecision }: Props) {
     setChoix((c) => ({ ...c, [nom]: valeur }));
   };
 
+  /** Tout saisir à la main : on repart de menus vides, pour ne rien garder d'une proposition tirée d'une mauvaise photo. */
+  const basculerPhoto = () => {
+    if (!segment) return;
+    brouillons.delete(id);
+    setChoix(inutilisable ? choixInitial(segment.attributs) : {});
+    setInutilisable(!inutilisable);
+  };
+
   const complet = estComplet(choix);
-  const peutValider = segment !== null && complet && image === 'vue' && !envoi;
+  // Sans photo, ou avec une photo inutilisable, la saisie à la main ne demande pas d'avoir vu une image.
+  const peutValider = segment !== null && complet && (image === 'vue' || inutilisable || segment.photos.length === 0) && !envoi;
 
   const decider = useCallback(
     async (decision: 'valider' | 'rejeter') => {
@@ -62,7 +75,7 @@ export function ControleSegment({ id, seuil, brouillons, surDecision }: Props) {
       setEnvoi(true);
       setErreur(null);
       const commun = { version: segment.version, ...(ouvertLe.current === null ? {} : { dureeS: Math.round((Date.now() - ouvertLe.current) / 100) / 10 }) };
-      const corps: CorpsDecision = decision === 'valider' ? { ...commun, decision, attributs: choix as Record<CodeAttribut, string> } : { ...commun, decision };
+      const corps: CorpsDecision = decision === 'valider' ? { ...commun, decision, attributs: choix as Record<CodeAttribut, string>, photoInutilisable: inutilisable } : { ...commun, decision };
       try {
         const enregistre = await appelApi<SegmentDetail>(`/segments/${id}/attributes`, { methode: 'PUT', corps });
         brouillons.delete(id);
@@ -78,7 +91,7 @@ export function ControleSegment({ id, seuil, brouillons, surDecision }: Props) {
         setEnvoi(false);
       }
     },
-    [segment, choix, id, brouillons, surDecision, afficher],
+    [segment, choix, inutilisable, id, brouillons, surDecision, afficher],
   );
 
   useEffect(() => {
@@ -107,12 +120,17 @@ export function ControleSegment({ id, seuil, brouillons, surDecision }: Props) {
   }
 
   const photo = segment.photos[numeroPhoto];
+  const affiche = segment.voisins.find((v) => v.numero === voisin);
   const manquants = segment.attributs.filter((a) => choix[a.nom] === undefined).length;
   return (
     <div className="validation">
       <div>
         <div className="visionneuse-image">
-          {!photo || image === 'erreur' ? (
+          {affiche ? (
+            <img src={urlPhoto(affiche.photo)} alt={`Photo du segment voisin, PK ${pk(affiche.pkDebut)}`} />
+          ) : !photo ? (
+            <p>Pas de photo sur ce segment : saisissez les 8 attributs à la main.</p>
+          ) : image === 'erreur' ? (
             <p>Image introuvable sur le serveur.</p>
           ) : (
             <img
@@ -127,7 +145,21 @@ export function ControleSegment({ id, seuil, brouillons, surDecision }: Props) {
             />
           )}
         </div>
-        {photo && (
+        {affiche && (
+          <p className="alerte" role="status">
+            Segment voisin (PK {pk(affiche.pkDebut)} à {pk(affiche.pkFin)}), pas celui que vous contrôlez.
+          </p>
+        )}
+        {segment.voisins.length > 0 && (
+          <div className="boutons-ligne">
+            {segment.voisins.map((v) => (
+              <button key={v.numero} type="button" aria-pressed={v.numero === voisin} onClick={() => setVoisin(v.numero === voisin ? null : v.numero)}>
+                Voisin PK {pk(v.pkDebut)}
+              </button>
+            ))}
+          </div>
+        )}
+        {photo && !affiche && (
           <p className="discret">
             Photo du {new Date(photo.prisLe).toLocaleString('fr-FR')}
             {photo.capDeg !== null && ` · cap ${nombre(photo.capDeg)}°`}
@@ -166,7 +198,7 @@ export function ControleSegment({ id, seuil, brouillons, surDecision }: Props) {
           </thead>
           <tbody>
             {segment.attributs.map((a, i) => {
-              const b = badge(a, choix[a.nom], seuil);
+              const b = badge(a, choix[a.nom], seuil, inutilisable);
               const faible = confianceFaible(a, seuil);
               return (
                 <tr key={a.nom} className={b === 'a_controler' || b === 'a_saisir' ? 'a-controler' : undefined}>
@@ -207,6 +239,11 @@ export function ControleSegment({ id, seuil, brouillons, surDecision }: Props) {
           <button type="button" className="principal" onClick={() => void decider('valider')} disabled={!peutValider}>
             Valider le segment (V)
           </button>
+          {segment.photos.length > 0 && (
+            <button type="button" aria-pressed={inutilisable} onClick={basculerPhoto} disabled={envoi}>
+              Photo inutilisable
+            </button>
+          )}
           <button type="button" onClick={() => void decider('rejeter')} disabled={envoi}>
             Rejeter
           </button>

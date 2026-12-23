@@ -74,6 +74,7 @@ export function PanneauSegment({ id, categorie }: { id: string; categorie: Categ
       {segment.controle && segment.statut === 'valide' && (
         <p className="discret" data-testid="origines">
           {resumeOrigines(segment.attributs)}
+          {segment.photoInutilisable && ' · photo inutilisable'}
           <br />
           Validé par {segment.controle.par} le {new Date(segment.controle.le).toLocaleString('fr-FR')}
         </p>

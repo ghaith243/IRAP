@@ -196,6 +196,17 @@ Les images sont copiées dans `PHOTOS_DIR/entrainement`. On peut relancer la com
 
 Chaque base a ses propres annotations. Si chacun annote sur son PC, donnez à chacun des trajets différents, puis réunissez les CSV.
 
+### Pré-annotation (IA-206)
+
+```powershell
+pip install -r ml/requirements-preannotation.txt
+py ml/preannoter.py --limite 20           # essai ; sans --limite pour tout le dossier
+npm run importer-preannotations -- --exclure-trajet <trajet du jeu de test>
+npm run temps-annotation                  # après avoir annoté avec et sans
+```
+
+Dans « Annotation », cochez « pré-remplir avec les modèles » et vérifiez chaque valeur. Seuls `pietons_cyclistes`, `trottoir`, `glissiere` et `separation` (marquage visible) sont proposés. Les poids Mapillary Vistas ont leur propre licence : vérifiez-la sur la page du modèle et notez la source dans le rapport.
+
 ## 8. Collecter une campagne (US-106, US-107, US-108)
 
 L'application du collecteur est à `/collecte` (rôle `collecteur` seulement : un administrateur sans ce rôle n'a pas « Collecte » dans le menu et reçoit « Accès refusé » ; pour qu'il collecte, on ajoute le rôle `collecteur` à son compte, voir `docs/acces.md`) : liste des campagnes, liste de contrôle avant le départ, écran de collecte en paysage, puis « Mes photos » (`/collecte/<id>/photos`).

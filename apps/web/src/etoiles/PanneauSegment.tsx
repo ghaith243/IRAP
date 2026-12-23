@@ -14,6 +14,7 @@ import { appelApi } from '../api';
 import { messageErreur } from '../erreurs';
 import { pk } from '../format';
 import { urlPhoto } from '../photos/fichier';
+import { LIBELLE_BADGE, badgeEnregistre, resumeOrigines } from '../validation/controle';
 import { TableauEtoiles } from './TableauEtoiles';
 
 export function PanneauSegment({ id, categorie }: { id: string; categorie: CategorieUsagers }) {
@@ -67,17 +68,30 @@ export function PanneauSegment({ id, categorie }: { id: string; categorie: Categ
             </p>
           )}
           <TableauEtoiles calcul={segment.calcul} />
-          <h3>Attributs</h3>
-          <dl className="fiche-infos">
-            {segment.attributs.map((a) => (
-              <div key={a.nom} className="ligne-infos">
-                <dt>{ATTRIBUTS[a.nom].libelle}</dt>
-                <dd>{a.valeurFinale === null ? '—' : (LIBELLES_VALEURS[a.valeurFinale] ?? a.valeurFinale)}</dd>
-              </div>
-            ))}
-          </dl>
         </>
       )}
+      <h3>Attributs</h3>
+      {segment.controle && segment.statut === 'valide' && (
+        <p className="discret" data-testid="origines">
+          {resumeOrigines(segment.attributs)}
+          <br />
+          Validé par {segment.controle.par} le {new Date(segment.controle.le).toLocaleString('fr-FR')}
+        </p>
+      )}
+      <dl className="fiche-infos">
+        {segment.attributs.map((a) => {
+          const b = badgeEnregistre(a);
+          return (
+            <div key={a.nom} className="ligne-infos">
+              <dt>{ATTRIBUTS[a.nom].libelle}</dt>
+              <dd>
+                {a.valeurFinale === null ? '—' : (LIBELLES_VALEURS[a.valeurFinale] ?? a.valeurFinale)}{' '}
+                {b && <span className={`origine origine-${b}`}>{LIBELLE_BADGE[b]}</span>}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
     </div>
   );
 }

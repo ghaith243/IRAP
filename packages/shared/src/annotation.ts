@@ -15,6 +15,8 @@ export interface ImageAnnotation {
   statut: StatutAnnotation;
   /** null tant que l'image n'est pas annotée. */
   attributs: ValeursAttributs | null;
+  /** IA-206 : seulement si l'annotateur a demandé le pré-remplissage. */
+  propositions?: Partial<ValeursAttributs>;
 }
 
 export interface AvancementAnnotation {
@@ -30,7 +32,7 @@ export interface ProchaineImage {
 }
 
 /** Corps de PUT /annotation/images/:id. Une image écartée (illisible, pas une route) n'est pas exportée. */
-export type CorpsAnnotation = { decision: 'annoter'; attributs: ValeursAttributs; dureeS?: number } | { decision: 'ecarter' };
+export type CorpsAnnotation = { decision: 'annoter'; attributs: ValeursAttributs; dureeS?: number; preAnnotee?: boolean } | { decision: 'ecarter' };
 
 /** « rn1_matin_00012.jpg » → « rn1_matin » : nom donné par ml/extraire_images.py. */
 export const trajetDe = (fichier: string) => fichier.replace(/\.[^.]+$/, '').replace(/_\d+$/, '');

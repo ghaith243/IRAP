@@ -289,6 +289,10 @@ Au-dessus du tableau des sections (page **Risque** du consultant, fiche de la ro
 
 Dans l'écran de validation, « Ordre : à contrôler d'abord » range les segments du plus incertain au moins incertain : un segment sans proposition de l'IA d'abord, puis par confiance la plus basse de ses 8 attributs (`confianceMin` dans `GET /campaigns/:id/segments`). Une liste montre les segments à valider sous le seuil (`ia.seuil_confiance`, 0,8, modifiable dans Paramètres) ; « Suivant » et la validation suivent cet ordre. Le compteur « validés / total » reste affiché.
 
+## Origine des valeurs (US-207)
+
+- La fiche d'un segment (carte des étoiles) montre l'origine de chaque valeur (IA, validée, corrigée, manuelle), leur nombre, l'auteur et la date de la validation.
+
 ## Classement et statistiques des accidents (US-409)
 
 Sous la carte du risque :

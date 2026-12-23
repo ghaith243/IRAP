@@ -48,6 +48,29 @@ export function prochainAControler(segments: readonly ResumeSegment[], apres: nu
   return null;
 }
 
+/** Badge de l'origine enregistrée, pour la fiche du segment (US-207) ; null tant que rien n'est décidé. */
+export function badgeEnregistre(a: AttributSegment): Badge | null {
+  if (a.valeurFinale === null || a.origine === null) return null;
+  return ({ ia: 'ia', validee: 'valide', corrigee: 'corrige', manuelle: 'manuel' } as const)[a.origine];
+}
+
+/** « 5 validées · 1 corrigée · 2 saisies à la main » : à quel point le résultat dépend de l'IA (US-207). */
+export function resumeOrigines(attributs: readonly AttributSegment[]): string {
+  const libelles = [
+    ['validee', 'validée', 'validées'],
+    ['corrigee', 'corrigée', 'corrigées'],
+    ['manuelle', 'saisie à la main', 'saisies à la main'],
+    ['ia', 'de l’IA sans contrôle', 'de l’IA sans contrôle'],
+  ] as const;
+  return libelles
+    .map(([origine, un, plusieurs]) => {
+      const n = attributs.filter((a) => a.valeurFinale !== null && a.origine === origine).length;
+      return n === 0 ? null : `${n} ${n > 1 ? plusieurs : un}`;
+    })
+    .filter(Boolean)
+    .join(' · ');
+}
+
 export type Action = { type: 'valider' } | { type: 'menu'; nom: CodeAttribut } | { type: 'aller'; pas: 1 | -1 };
 
 interface Touche {

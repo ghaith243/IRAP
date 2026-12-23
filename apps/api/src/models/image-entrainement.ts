@@ -31,6 +31,9 @@ const imageSchema = new Schema(
       ],
       default: [],
     },
+    // IA-206 : propositions d'un modèle pré-entraîné, et annotation faite en les vérifiant ou non.
+    propositions: { type: [new Schema({ nom: { type: String, required: true }, valeur: { type: String, required: true } }, { _id: false })], default: [] },
+    preAnnotee: { type: Boolean, default: false },
     annotePar: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     annoteLe: { type: Date, default: null },
     /** Temps passé sur l'image : c'est le temps « à la main » auquel on comparera l'IA (F2.8). */

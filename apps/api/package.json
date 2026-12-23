@@ -14,6 +14,8 @@
     "verifier-trace": "tsx src/scripts/verifier-trace.ts",
     "rattacher": "tsx src/scripts/rattacher.ts",
     "importer-images": "tsx src/scripts/importer-images.ts",
+    "importer-preannotations": "tsx src/scripts/importer-preannotations.ts",
+    "temps-annotation": "tsx src/scripts/temps-annotation.ts",
     "jeu-fictif": "tsx src/scripts/jeu-fictif.ts"
   },
   "dependencies": {

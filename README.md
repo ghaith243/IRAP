@@ -289,6 +289,12 @@ Au-dessus du tableau des sections (page **Risque** du consultant, fiche de la ro
 
 Dans l'écran de validation, « Ordre : à contrôler d'abord » range les segments du plus incertain au moins incertain : un segment sans proposition de l'IA d'abord, puis par confiance la plus basse de ses 8 attributs (`confianceMin` dans `GET /campaigns/:id/segments`). Une liste montre les segments à valider sous le seuil (`ia.seuil_confiance`, 0,8, modifiable dans Paramètres) ; « Suivant » et la validation suivent cet ordre. Le compteur « validés / total » reste affiché.
 
+## Saisie à la main (US-209)
+
+- « Photo inutilisable » dans « Validation » vide les 8 menus : tout est saisi à la main et noté « manuelle ». La proposition de l'IA est gardée.
+- Les boutons « Voisin » affichent la photo du segment photographié le plus proche, avant ou après.
+- « Inclure les segments sans photo » permet de les saisir eux aussi.
+
 ## Classement et statistiques des accidents (US-409)
 
 Sous la carte du risque :

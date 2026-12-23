@@ -34,5 +34,7 @@ export function lireDecision(corps: unknown): { decision: CorpsDecision } | { ch
   if (c.decision === 'rejeter') return Object.keys(champs).length > 0 ? { champs } : { decision: { ...commun, decision: 'rejeter' } };
   if (c.decision !== 'valider') return { champs: { ...champs, decision: 'Une décision parmi : valider, rejeter' } };
   const attributs = lireAttributs(c.attributs, champs);
-  return Object.keys(champs).length > 0 ? { champs } : { decision: { ...commun, decision: 'valider', attributs } };
+  if (c.photoInutilisable !== undefined && typeof c.photoInutilisable !== 'boolean') champs.photoInutilisable = 'Oui ou non attendu (true ou false)';
+  if (Object.keys(champs).length > 0) return { champs };
+  return { decision: { ...commun, decision: 'valider', attributs, ...(c.photoInutilisable === true ? { photoInutilisable: true } : {}) } };
 }

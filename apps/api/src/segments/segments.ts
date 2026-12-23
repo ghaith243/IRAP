@@ -18,15 +18,34 @@ const confianceMin = (attributs: readonly { valeurIA?: string | null; confiance?
   return confiances.length > 0 ? Math.min(...confiances) : null;
 };
 
-/** Les segments de la campagne qui ont au moins une photo, dans l'ordre du parcours. */
-export async function listerSegments(campagne: Types.ObjectId, sens: Sens): Promise<ResumeSegment[]> {
+/** Le segment photographié le plus proche de chaque côté, avec sa première photo (US-209). */
+async function lireVoisins(campagne: Types.ObjectId, numero: number): Promise<SegmentDetail['voisins']> {
+  const avecPhoto = await Photo.distinct('segment', { campagne, segment: { $ne: null } });
+  const cote = (filtre: object, tri: 1 | -1) =>
+    Segment.findOne({ _id: { $in: avecPhoto }, numero: filtre }).sort({ numero: tri }).select('numero pkDebut pkFin').lean();
+  const voisins = await Promise.all([cote({ $lt: numero }, -1), cote({ $gt: numero }, 1)]);
+  const lus = await Promise.all(
+    voisins.map(async (v) => {
+      if (!v) return null;
+      const photo = await Photo.findOne({ campagne, segment: v._id }).sort({ prisLe: 1 }).select('_id').lean();
+      return photo ? { numero: v.numero, pkDebut: v.pkDebut, pkFin: v.pkFin, photo: String(photo._id) } : null;
+    }),
+  );
+  return lus.filter((v) => v !== null);
+}
+
+/**
+ * Les segments de la campagne qui ont au moins une photo, dans l'ordre du parcours.
+ * Avec `tous`, aussi ceux sans photo : on les saisit à la main (US-209).
+ */
+export async function listerSegments(campagne: Types.ObjectId, sens: Sens, tous = false): Promise<ResumeSegment[]> {
   const photos = await Photo.find({ campagne, segment: { $ne: null } }).sort({ prisLe: 1 }).select('segment').lean();
   const parSegment = new Map<string, string[]>();
   for (const p of photos) {
     const cle = String(p.segment);
     parSegment.set(cle, [...(parSegment.get(cle) ?? []), String(p._id)]);
   }
-  const segments = await Segment.find({ _id: { $in: [...parSegment.keys()] } })
+  const segments = await Segment.find(tous ? { campagne } : { _id: { $in: [...parSegment.keys()] } })
     .sort({ numero: sens === 'aller' ? 1 : -1 })
     .select('numero pkDebut pkFin statut attributs.valeurIA attributs.confiance')
     .lean();
@@ -65,6 +84,8 @@ export async function lireSegment(id: unknown): Promise<SegmentDetail | null> {
     })),
     controle: s.controleLe ? { par: auteur?.nom ?? '(compte supprimé)', le: s.controleLe.toISOString() } : null,
     calcul: versCalcul(s),
+    photoInutilisable: s.photoInutilisable === true,
+    voisins: await lireVoisins(s.campagne, s.numero),
     version: s.updatedAt.toISOString(),
   };
 }
@@ -86,7 +107,7 @@ export async function enregistrerDecision(id: Types.ObjectId, decision: CorpsDec
       return { nom, valeurIA, confiance, valeurFinale: null, origine: valeurIA === null ? null : 'ia', validePar: null, valideLe: null };
     }
     const valeurFinale = decision.attributs[nom];
-    return { nom, valeurIA, confiance, valeurFinale, origine: origineDecision(valeurIA, valeurFinale), validePar: auteur, valideLe: le };
+    return { nom, valeurIA, confiance, valeurFinale, origine: decision.photoInutilisable ? ('manuelle' as const) : origineDecision(valeurIA, valeurFinale), validePar: auteur, valideLe: le };
   });
   // Le même filtre à l'écriture : deux décisions en même temps, une seule passe.
   const r = await Segment.updateOne(
@@ -98,6 +119,7 @@ export async function enregistrerDecision(id: Types.ObjectId, decision: CorpsDec
         controlePar: auteur,
         controleLe: le,
         dureeControleS: decision.dureeS ?? null,
+        photoInutilisable: decision.decision === 'valider' && decision.photoInutilisable === true,
       },
     },
   );

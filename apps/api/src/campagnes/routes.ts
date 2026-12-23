@@ -411,7 +411,7 @@ export function routesCampagnes(photosDir: string, surPhotoRecue?: () => void): 
       if (!campagne) return introuvable(res);
       const reponse: SegmentsCampagne = {
         seuilConfiance: await lireSeuilConfiance(),
-        segments: await listerSegments(campagne._id, campagne.sens),
+        segments: await listerSegments(campagne._id, campagne.sens, req.query.tous === '1'),
       };
       res.json(reponse);
     } catch (erreur) {

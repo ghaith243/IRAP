@@ -15,6 +15,7 @@ import { messageErreur } from '../erreurs';
 import { pk } from '../format';
 import { urlPhoto } from '../photos/fichier';
 import { LIBELLE_BADGE, badgeEnregistre, resumeOrigines } from '../validation/controle';
+import { SimulationSegment } from './SimulationSegment';
 import { TableauEtoiles } from './TableauEtoiles';
 
 export function PanneauSegment({ id, categorie }: { id: string; categorie: CategorieUsagers }) {
@@ -68,6 +69,7 @@ export function PanneauSegment({ id, categorie }: { id: string; categorie: Categ
             </p>
           )}
           <TableauEtoiles calcul={segment.calcul} />
+          <SimulationSegment id={id} attributs={finales} />
         </>
       )}
       <h3>Attributs</h3>

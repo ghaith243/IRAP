@@ -50,6 +50,7 @@ Cacher un lien du menu ne protège rien : l'API refuse (403) et la page aussi.
 | `GET /campaigns/:id/stars` (carte des étoiles), `GET /campaigns/:id/worst` (segments à 1 ou 2 étoiles), `GET /campaigns/:id/stats` (statistiques) | consultant |
 | `POST /campaigns/:id/compute` (recalculer les étoiles) | administrateur |
 | `GET /segments/:id` | valideur ou consultant |
+| `POST /segments/:id/simulate` (effet d'une contre-mesure, rien n'est enregistré) | consultant |
 | `GET /campaigns/:id/segments`, `PUT /segments/:id/attributes` | valideur |
 | `GET /annotation/next`, `GET` et `PUT /annotation/images/:id`, `GET /annotation/images/:id/file` | valideur |
 | `GET /annotation/avancement` | valideur ou administrateur |

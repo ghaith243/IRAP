@@ -2,7 +2,7 @@
  * Campagnes (US-105, US-106) : GET /campaigns, GET /campaigns/:id, POST /campaigns, PATCH /campaigns/:id,
  * PATCH /campaigns/:id/statut, DELETE /campaigns/:id, POST /campaigns/:id/photos (US-109, voir photos.ts)
  * GET /campaigns/:id/photos (US-111), GET /campaigns/:id/segments (US-206), POST /campaigns/:id/compute (US-301)
- * GET /campaigns/:id/stars (US-303), GET /campaigns/:id/worst (US-305) et GET /campaigns/:id/stats (US-304).
+ * GET /campaigns/:id/stars (US-303), GET /campaigns/:id/worst (US-305) GET /campaigns/:id/stats (US-304) et GET /campaigns/:id/temps (US-212).
  */
 import {
   CATEGORIES_USAGERS,
@@ -31,6 +31,7 @@ import { repondreErreur } from '../erreurs';
 import { trancher } from '../geo/pk';
 import { Campaign, Photo, Route, Segment, User } from '../models';
 import { calculerCampagne, lireCarte, lireEtatEtoiles, lirePires, lireStatistiques } from '../etoiles/calcul';
+import { lireTemps } from '../temps/temps';
 import { exigerSaCampagne, lireFormulaire, recevoirPhoto } from './photos';
 import { listerSegments } from '../segments/segments';
 import { lirePrecisionMaxM, lireSeuilConfiance } from './reglages';
@@ -446,6 +447,16 @@ export function routesCampagnes(photosDir: string, surPhotoRecue?: () => void): 
       const campagne = mongoose.isValidObjectId(req.params.id) ? await Campaign.exists({ _id: req.params.id }) : null;
       if (!campagne) return introuvable(res);
       res.json(await lireStatistiques(new mongoose.Types.ObjectId(String(campagne._id))));
+    } catch (erreur) {
+      next(erreur);
+    }
+  });
+
+  routeur.get('/:id/temps', exigerRole('consultant'), async (req, res, next) => {
+    try {
+      const campagne = mongoose.isValidObjectId(req.params.id) ? await Campaign.exists({ _id: req.params.id }) : null;
+      if (!campagne) return introuvable(res);
+      res.json(await lireTemps(new mongoose.Types.ObjectId(String(campagne._id))));
     } catch (erreur) {
       next(erreur);
     }

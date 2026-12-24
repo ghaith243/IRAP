@@ -309,6 +309,10 @@ Dans l'écran de validation, « Ordre : à contrôler d'abord » range les segme
 
 - La fiche d'un segment (carte des étoiles) montre l'origine de chaque valeur (IA, validée, corrigée, manuelle), leur nombre, l'auteur et la date de la validation.
 
+## Temps gagné avec l'IA (US-212)
+
+En bas de « Étoiles », le consultant voit le temps moyen et médian par segment avec l'IA (ouverture de la photo → validation) et à la main (mode annotation, sans pré-remplissage), et les heures gagnées sur la campagne : (moyenne à la main − moyenne avec l'IA) × nombre de segments mesurés. Les durées de plus de 5 minutes sont écartées.
+
 ## Classement et statistiques des accidents (US-409)
 
 Sous la carte du risque :

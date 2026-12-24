@@ -357,6 +357,12 @@ Chaque segment validé reçoit un score (SRS) et de 1 à 5 étoiles pour les occ
 
 Le consultant voit la route colorée dans « Étoiles » (US-303) : on choisit la catégorie d'usagers, et un clic sur un segment donne sa photo, ses attributs, son calcul et le facteur qui pèse le plus. Gris : non applicable. Pointillé : incomplet. Sous la carte, les statistiques (US-304) : pour chaque catégorie, la part de la longueur à chaque niveau d'étoiles, comparée à la cible de 2030 (paramètre `stats.cible_3_etoiles`, 75 %). Puis la liste des segments à 1 ou 2 étoiles (US-305), du plus dangereux au moins dangereux, avec leur cause : un clic les montre sur la carte.
 
+## Simulation de contre-mesures (US-308)
+
+Dans « Étoiles », un clic sur un segment noté ouvre son panneau. Sous « Simuler une contre-mesure », on coche par exemple « Ajouter une glissière » : les nouvelles étoiles et le nouveau SRS s'affichent à côté des actuels, pour les quatre catégories. Rien n'est enregistré et aucun coût n'est calculé.
+
+Pour la démo : choisir un segment à 1 ou 2 étoiles dans la liste sous la carte, puis cocher une ou deux contre-mesures.
+
 ## Paramètres du calcul (US-306)
 
 Les facteurs, les bandes d'étoiles et les seuils du cahier des charges (§3.2 et §3.3) sont en base, et l'administrateur les modifie dans « Paramètres ». Leurs valeurs d'origine sont dans `packages/shared/src/parametres.ts`. `npm run seed` les crée sans jamais écraser une valeur modifiée. Chaque changement garde l'ancienne valeur, la nouvelle, l'auteur et la date. Une valeur impossible (bornes dans le désordre, facteur négatif) est refusée.

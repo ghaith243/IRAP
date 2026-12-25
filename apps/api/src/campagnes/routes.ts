@@ -28,6 +28,7 @@ import { Router, type Request } from 'express';
 import mongoose from 'mongoose';
 import { exigerRole } from '../auth/middleware';
 import { repondreErreur } from '../erreurs';
+import { lireAvancementKm } from '../avancement/avancement';
 import { trancher } from '../geo/pk';
 import { Campaign, Photo, Route, Segment, User } from '../models';
 import { calculerCampagne, lireCarte, lireEtatEtoiles, lirePires, lireStatistiques } from '../etoiles/calcul';
@@ -372,6 +373,16 @@ export function routesCampagnes(photosDir: string, surPhotoRecue?: () => void): 
       const modifiee = await Campaign.findOneAndUpdate({ _id: campagne._id, statut: campagne.statut }, { statut: vers }, { returnDocument: 'after' }).lean();
       if (!modifiee) return refuser();
       res.json({ id: String(modifiee._id), statut: modifiee.statut });
+    } catch (erreur) {
+      next(erreur);
+    }
+  });
+
+  // US-310 : kilomètres photographiés, validés et restants.
+  routeur.get('/:id/progress', exigerRole('consultant'), async (req, res, next) => {
+    try {
+      const avancement = mongoose.isValidObjectId(req.params.id) ? await lireAvancementKm(new mongoose.Types.ObjectId(String(req.params.id))) : null;
+      return avancement ? res.json(avancement) : introuvable(res);
     } catch (erreur) {
       next(erreur);
     }

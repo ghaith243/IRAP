@@ -47,6 +47,7 @@ Cacher un lien du menu ne protège rien : l'API refuse (403) et la page aussi.
 | `GET /users`, `POST /users`, `PATCH /users/:id` | administrateur |
 | `GET /campaigns`, `GET /campaigns/:id` | tout utilisateur connecté, filtré selon le rôle (voir ci-dessous) |
 | `GET /campaigns/:id/photos`, `GET /photos/:id/file` | valideur ou consultant |
+| `GET /campaigns/:id/progress` (kilomètres photographiés, validés, restants) | consultant |
 | `GET /campaigns/:id/stars` (carte des étoiles), `GET /campaigns/:id/worst` (segments à 1 ou 2 étoiles), `GET /campaigns/:id/stats` (statistiques) | consultant |
 | `POST /campaigns/:id/compute` (recalculer les étoiles) | administrateur |
 | `GET /segments/:id` | valideur ou consultant |

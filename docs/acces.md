@@ -51,6 +51,7 @@ Cacher un lien du menu ne protège rien : l'API refuse (403) et la page aussi.
 | `POST /campaigns/:id/compute` (recalculer les étoiles) | administrateur |
 | `GET /segments/:id` | valideur ou consultant |
 | `GET /campaigns/:id/segments`, `PUT /segments/:id/attributes` | valideur |
+| `GET /campaigns/:id/segments/validables`, `POST /campaigns/:id/segments/validate` (validation groupée) | valideur |
 | `GET /annotation/next`, `GET` et `PUT /annotation/images/:id`, `GET /annotation/images/:id/file` | valideur |
 | `GET /annotation/avancement` | valideur ou administrateur |
 | `GET /annotation/export.csv` | administrateur |

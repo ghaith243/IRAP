@@ -13,6 +13,7 @@ import { pk } from '../format';
 import { urlPhoto } from '../photos/fichier';
 import { ControleSegment } from '../validation/ControleSegment';
 import { actionClavier, prochainAControler, type Choix } from '../validation/controle';
+import { ValidationGroupee } from '../validation/ValidationGroupee';
 
 const LIBELLE_STATUT_SEGMENT: Record<StatutSegment, string> = { a_valider: 'À valider', valide: 'Validé', rejete: 'Rejeté' };
 const AFFICHES_D_ABORD = 8;
@@ -31,6 +32,8 @@ export function Validation() {
   const [ordre, setOrdre] = useState<Ordre>('parcours');
   /** Aussi les segments sans photo, à saisir à la main (US-209). */
   const [tous, setTous] = useState(false);
+  /** Augmente après une validation groupée, pour relire la campagne (US-213). */
+  const [recharge, setRecharge] = useState(0);
 
   useEffect(() => {
     let actif = true;
@@ -45,7 +48,7 @@ export function Validation() {
     return () => {
       actif = false;
     };
-  }, [id, tous]);
+  }, [id, tous, recharge]);
 
   // Les segments dans l'ordre choisi : l'index et la navigation se lisent dans cette liste.
   const segments = useMemo(() => (liste ? ordonner(liste.segments, ordre) : []), [liste, ordre]);
@@ -164,6 +167,12 @@ export function Validation() {
           {incertains.length > AFFICHES_D_ABORD && <p className="discret">… et {incertains.length - AFFICHES_D_ABORD} autres, dans l’ordre de « Suivant ».</p>}
         </div>
       )}
+      <ValidationGroupee
+        campagne={detail.campagne.id}
+        etat={`${valides}-${rejetes}-${recharge}`}
+        brouillons={brouillons}
+        surValidation={() => setRecharge((r) => r + 1)}
+      />
       {!segment ? (
         <p className="discret">Aucun segment avec photo dans cette campagne.</p>
       ) : (
@@ -185,7 +194,7 @@ export function Validation() {
               Suivant →
             </button>
           </div>
-          <ControleSegment key={segment.id} id={segment.id} seuil={liste.seuilConfiance} brouillons={brouillons} surDecision={surDecision} />
+          <ControleSegment key={`${segment.id}-${recharge}`} id={segment.id} seuil={liste.seuilConfiance} brouillons={brouillons} surDecision={surDecision} />
           <p className="discret">
             Clavier : <kbd>V</kbd> valider et passer au suivant · <kbd>1</kbd> à <kbd>8</kbd> aller à un attribut · <kbd>←</kbd> <kbd>→</kbd> changer de
             segment

@@ -139,6 +139,9 @@ const ACCES: LigneAcces[] = [
   { methode: 'POST', chemin: '/campaigns/:id/compute', acces: ADMIN, appel: (c) => `/campaigns/${c.idCampagneEnCours}/compute` },
   // Validation des segments (US-206).
   { methode: 'GET', chemin: '/campaigns/:id/segments', acces: ['valideur'], appel: (c) => `/campaigns/${c.idCampagneEnCours}/segments` },
+  // Validation groupée (US-213).
+  { methode: 'GET', chemin: '/campaigns/:id/segments/validables', acces: ['valideur'], appel: (c) => `/campaigns/${c.idCampagneEnCours}/segments/validables` },
+  { methode: 'POST', chemin: '/campaigns/:id/segments/validate', acces: ['valideur'], appel: (c) => `/campaigns/${c.idCampagneEnCours}/segments/validate`, corps: (c) => ({ segments: [{ id: String(c.idSegment), version: new Date(0).toISOString() }] }) },
   { methode: 'GET', chemin: '/segments/:id', acces: ['valideur', 'consultant'], appel: (c) => `/segments/${c.idSegment}` },
   {
     methode: 'PUT',

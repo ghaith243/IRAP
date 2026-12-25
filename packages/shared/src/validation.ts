@@ -19,6 +19,32 @@ export interface ResumeSegment {
   confianceMin: number | null;
 }
 
+/** US-213 : validable en groupe si l'IA propose les 8 attributs et qu'aucun n'est « à contrôler » (sous le seuil). */
+export function validableEnGroupe(attributs: readonly AttributSegment[], seuil: number): boolean {
+  return CODES_ATTRIBUTS.every((nom) => attributs.some((a) => a.nom === nom && a.valeurIA != null && (a.confiance == null || a.confiance >= seuil)));
+}
+
+/** Réponse de GET /campaigns/:id/segments/validables. */
+export interface SegmentValidable {
+  id: string;
+  pkDebut: number;
+  pkFin: number;
+  photo: string;
+  version: string;
+}
+
+/** Corps de POST /campaigns/:id/segments/validate : { segments: DemandeGroupee[] }. */
+export interface DemandeGroupee {
+  id: string;
+  version: string;
+}
+
+export interface ResultatGroupe {
+  valides: number;
+  /** Modifiés entre-temps ou plus validables en groupe. */
+  ignores: number;
+}
+
 /** Réponse de GET /campaigns/:id/segments : les segments qui ont une photo, dans l'ordre du parcours. */
 export interface SegmentsCampagne {
   /** Sous cette confiance, la proposition de l'IA est « à contrôler » (paramètre ia.seuil_confiance). */

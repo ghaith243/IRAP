@@ -36,6 +36,7 @@ import { listerSegments } from '../segments/segments';
 import { lirePrecisionMaxM, lireSeuilConfiance } from './reglages';
 import { lireAnalyse, lireCouverture, redecouper } from './segments';
 import { validerCampagne, type Champs, type DonneesCampagne } from './validation';
+import { listerValidables, validerGroupe } from '../segments/groupe';
 
 /**
  * Règle d'accès (docs/acces.md) : l'administrateur gère, le collecteur collecte.
@@ -414,6 +415,37 @@ export function routesCampagnes(photosDir: string, surPhotoRecue?: () => void): 
         segments: await listerSegments(campagne._id, campagne.sens, req.query.tous === '1'),
       };
       res.json(reponse);
+    } catch (erreur) {
+      next(erreur);
+    }
+  });
+
+  // US-213 : les segments sans attribut « à contrôler », puis leur validation d'un coup.
+  routeur.get('/:id/segments/validables', exigerRole('valideur'), async (req, res, next) => {
+    try {
+      const campagne = mongoose.isValidObjectId(req.params.id) ? await Campaign.findById(req.params.id).select('sens').lean() : null;
+      if (!campagne) return introuvable(res);
+      res.json(await listerValidables(campagne._id, campagne.sens));
+    } catch (erreur) {
+      next(erreur);
+    }
+  });
+
+  routeur.post('/:id/segments/validate', exigerRole('valideur'), async (req, res, next) => {
+    try {
+      const demandes: unknown = req.body?.segments;
+      const lisibles = Array.isArray(demandes) && demandes.length > 0 && demandes.length <= 500 && demandes.every((d) => typeof d?.id === 'string' && typeof d?.version === 'string');
+      if (!lisibles) return repondreErreur(res, 400, 'requete_invalide', 'Requête invalide', { segments: 'De 1 à 500 segments, chacun avec id et version' });
+      const campagne = mongoose.isValidObjectId(req.params.id) ? await Campaign.findById(req.params.id).select('sens statut').lean() : null;
+      if (!campagne) return introuvable(res);
+      if (campagne.statut !== 'en_cours' && campagne.statut !== 'terminee') {
+        return repondreErreur(res, 409, 'campagne_fermee', 'On ne contrôle que les segments d’une campagne en cours ou terminée');
+      }
+      const auteur = new mongoose.Types.ObjectId(req.utilisateur!.id);
+      const resultat = await validerGroupe(campagne._id, campagne.sens, demandes as { id: string; version: string }[], auteur);
+      // Les validations sont enregistrées : un calcul raté se rattrape avec « Recalculer ».
+      if (resultat.valides > 0) await calculerCampagne(campagne._id).catch((e: unknown) => console.error('[etoiles] calcul raté :', e));
+      res.json(resultat);
     } catch (erreur) {
       next(erreur);
     }

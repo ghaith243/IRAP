@@ -8,6 +8,7 @@ import { Link, useParams } from 'react-router-dom';
 import { appelApi } from '../api';
 import { dateFr } from '../campagnes/libelles';
 import { messageErreur } from '../erreurs';
+import { AvancementKilometres } from '../etoiles/AvancementKilometres';
 import { CentrerSur } from '../etoiles/CentrerSur';
 import { PanneauSegment } from '../etoiles/PanneauSegment';
 import { StatistiquesEtoiles } from '../etoiles/StatistiquesEtoiles';
@@ -101,6 +102,8 @@ export function CarteDesEtoiles() {
         {dateFr(detail.campagne.date)} · {notes.length} segment{notes.length > 1 ? 's' : ''} noté{notes.length > 1 ? 's' : ''} sur {carte.features.length}
         {detail.etoiles.aRecalculer && <span className="envoi-echec"> · à recalculer par l'administrateur</span>}
       </p>
+
+      <AvancementKilometres campagne={detail.campagne.id} />
 
       <div className="boutons-ligne choix-categorie" role="group" aria-label="Catégorie d'usagers">
         {CATEGORIES_USAGERS.map((c) => (

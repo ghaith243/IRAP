@@ -132,6 +132,7 @@ const ACCES: LigneAcces[] = [
     succes: 201,
   },
   { methode: 'GET', chemin: '/campaigns/:id/photos', acces: ['valideur', 'consultant'], appel: (c) => `/campaigns/${c.idCampagneEnCours}/photos` },
+  { methode: 'GET', chemin: '/campaigns/:id/progress', acces: ['consultant'], appel: (c) => `/campaigns/${c.idCampagneEnCours}/progress` },
   { methode: 'GET', chemin: '/photos/:id/file', acces: ['valideur', 'consultant'], appel: (c) => `/photos/${c.idPhoto}/file` },
   { methode: 'GET', chemin: '/campaigns/:id/stars', acces: ['consultant'], appel: (c) => `/campaigns/${c.idCampagneEnCours}/stars` },
   { methode: 'GET', chemin: '/campaigns/:id/worst', acces: ['consultant'], appel: (c) => `/campaigns/${c.idCampagneEnCours}/worst` },

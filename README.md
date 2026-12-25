@@ -234,6 +234,10 @@ Pour essayer la collecte à son bureau, sans caméra ni GPS : ouvrir l'applicati
 
 Pour un essai de bout en bout : se connecter avec un compte collecteur (`collecteur@irap.local` pour la démo), ouvrir la campagne de démonstration avec `?simulation=1`, cocher « Téléphone fixé », démarrer, laisser rouler environ 1 km (une photo tous les 100 m), arrêter, puis ouvrir « Mes photos ». Une campagne passée à `en_cours` ou `terminee` par l'essai se remet à `preparee` dans la base avec mongosh.
 
+## Avancement en kilomètres (US-310)
+
+En haut de la page « Étoiles » d'une campagne : les kilomètres photographiés, validés et restant à valider, avec une barre d'avancement, pour la campagne et pour toute sa route. Pour la route, un même segment d'un même sens n'est compté qu'une fois.
+
 ## Accidents (US-401, US-402)
 
 Dans « Accidents » (rôle `administrateur`), on saisit un accident à la main ou on dépose un fichier CSV. Colonnes, dans n'importe quel ordre : `date`, `route`, `pk`, `gravite`, `usager` (modèle à télécharger sur l'écran).

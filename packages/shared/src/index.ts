@@ -11,6 +11,7 @@ export * from './routes';
 export * from './trace';
 export * from './trafic';
 export * from './sections';
+export * from './temps';
 export * from './troncons';
 export * from './validation';
 export * from './simulation';

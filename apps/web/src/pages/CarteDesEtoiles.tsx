@@ -11,6 +11,7 @@ import { messageErreur } from '../erreurs';
 import { CentrerSur } from '../etoiles/CentrerSur';
 import { PanneauSegment } from '../etoiles/PanneauSegment';
 import { StatistiquesEtoiles } from '../etoiles/StatistiquesEtoiles';
+import { TempsGagne } from '../etoiles/TempsGagne';
 import { SegmentsDangereux } from '../etoiles/SegmentsDangereux';
 import { NIVEAUX, compterNiveaux, couleurDe, libelleDe, niveauDe } from '../etoiles/carte';
 import { pk } from '../format';
@@ -152,6 +153,7 @@ export function CarteDesEtoiles() {
       </div>
 
       <StatistiquesEtoiles campagne={detail.campagne.id} />
+      <TempsGagne campagne={detail.campagne.id} />
 
       <SegmentsDangereux key={categorie} campagne={detail.campagne.id} categorie={categorie} choisi={choisi} montrer={montrer} />
     </section>

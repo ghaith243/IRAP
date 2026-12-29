@@ -29,10 +29,12 @@ export function Validation() {
   const [index, setIndex] = useState(0);
   const [brouillons] = useState(() => new Map<string, Choix>());
   const [ordre, setOrdre] = useState<Ordre>('parcours');
+  /** Aussi les segments sans photo, à saisir à la main (US-209). */
+  const [tous, setTous] = useState(false);
 
   useEffect(() => {
     let actif = true;
-    Promise.all([appelApi<CampagneDetail>(`/campaigns/${id}`), appelApi<SegmentsCampagne>(`/campaigns/${id}/segments`)])
+    Promise.all([appelApi<CampagneDetail>(`/campaigns/${id}`), appelApi<SegmentsCampagne>(`/campaigns/${id}/segments${tous ? '?tous=1' : ''}`)])
       .then(([d, l]) => {
         if (!actif) return;
         setDetail(d);
@@ -43,7 +45,7 @@ export function Validation() {
     return () => {
       actif = false;
     };
-  }, [id]);
+  }, [id, tous]);
 
   // Les segments dans l'ordre choisi : l'index et la navigation se lisent dans cette liste.
   const segments = useMemo(() => (liste ? ordonner(liste.segments, ordre) : []), [liste, ordre]);
@@ -106,7 +108,7 @@ export function Validation() {
 
   const compter = (statut: StatutSegment) => liste.segments.filter((s) => s.statut === statut).length;
   const [valides, rejetes, restants] = [compter('valide'), compter('rejete'), compter('a_valider')];
-  const sansPhoto = detail.couverture.segments - total;
+  const sansPhoto = detail.couverture.segments - liste.segments.filter((s) => s.photos.length > 0).length;
   const segment = segments[index];
   // « À contrôler d'abord » : les segments à valider sous le seuil, ou sans proposition, du plus incertain au moins incertain.
   const incertains = ordreIncertitude(liste.segments).filter((s) => s.statut === 'a_valider' && (s.confianceMin === null || s.confianceMin < liste.seuilConfiance));
@@ -117,10 +119,17 @@ export function Validation() {
         {detail.route.nom} · {detail.campagne.sens}
       </h1>
       <p className="discret">
-        {dateFr(detail.campagne.date)} · <strong data-testid="compteur">{valides} / {total} segments avec photo validés</strong>
+        {dateFr(detail.campagne.date)} · <strong data-testid="compteur">{valides} / {total} segments{tous ? '' : ' avec photo'} validés</strong>
         {rejetes > 0 && ` · ${rejetes} rejeté${rejetes > 1 ? 's' : ''}`}
         {sansPhoto > 0 && ` · ${sansPhoto} sans photo`}
       </p>
+      {(sansPhoto > 0 || tous) && (
+        <p>
+          <label>
+            <input type="checkbox" checked={tous} onChange={(e) => setTous(e.target.checked)} /> inclure les segments sans photo (saisie à la main)
+          </label>
+        </p>
+      )}
       {total > 0 && (
         <div className="filtres" role="group" aria-label="Ordre des segments">
           <span>Ordre :</span>

@@ -14,7 +14,7 @@ import { messageErreur } from '../erreurs';
 import { estComplet } from '../validation/controle';
 import { SAISIE_VIDE, actionSaisie, choisir, type Saisie } from './saisie';
 
-const saisieDe = (image: ImageAnnotation | null): Saisie => (image?.attributs ? { ...SAISIE_VIDE, choix: image.attributs } : SAISIE_VIDE);
+const saisieDe = (image: ImageAnnotation | null): Saisie => (image?.attributs ? { ...SAISIE_VIDE, choix: image.attributs } : image?.propositions ? { ...SAISIE_VIDE, choix: image.propositions } : SAISIE_VIDE);
 
 export function Annotateur({ surAvancement }: { surAvancement: (a: ProchaineImage['avancement']) => void }) {
   /** undefined : en chargement ; null : plus rien à annoter. */
@@ -27,6 +27,8 @@ export function Annotateur({ surAvancement }: { surAvancement: (a: ProchaineImag
   const [passees, setPassees] = useState<string[]>([]);
   const [dernieres, setDernieres] = useState<ValeursAttributs | null>(null);
   const occupe = useRef(false);
+  /** IA-206 : pré-remplissage, désactivé par défaut pour que l'annotateur ne soit pas influencé. */
+  const [preRemplir, setPreRemplir] = useState(false);
   const ouverteLe = useRef<number | null>(null);
 
   const afficher = useCallback((i: ImageAnnotation | null) => {
@@ -38,7 +40,7 @@ export function Annotateur({ surAvancement }: { surAvancement: (a: ProchaineImag
 
   useEffect(() => {
     let actif = true;
-    appelApi<ProchaineImage>('/annotation/next')
+    appelApi<ProchaineImage>(`/annotation/next${preRemplir ? '?pre=1' : ''}`)
       .then((r) => {
         if (!actif) return;
         afficher(r.image);
@@ -48,7 +50,7 @@ export function Annotateur({ surAvancement }: { surAvancement: (a: ProchaineImag
     return () => {
       actif = false;
     };
-  }, [afficher, surAvancement]);
+  }, [afficher, surAvancement, preRemplir]);
 
   /** Une seule action à la fois : deux appuis rapides n'enregistrent qu'une image. */
   const executer = useCallback(async (action: () => Promise<void>) => {
@@ -78,17 +80,18 @@ export function Annotateur({ surAvancement }: { surAvancement: (a: ProchaineImag
           corps = {
             decision,
             attributs: saisie.choix,
+            ...(image.propositions ? { preAnnotee: true } : {}),
             ...(mesurable ? { dureeS: Math.round((Date.now() - ouverteLe.current!) / 100) / 10 } : {}),
           };
         }
         await appelApi(`/annotation/images/${image.id}`, { methode: 'PUT', corps });
         if (corps.decision === 'annoter') setDernieres(corps.attributs);
         setPassees((p) => [...p.filter((id) => id !== image.id), image.id]);
-        const suivante = await appelApi<ProchaineImage>('/annotation/next');
+        const suivante = await appelApi<ProchaineImage>(`/annotation/next${preRemplir ? '?pre=1' : ''}`);
         surAvancement(suivante.avancement);
         afficher(suivante.image);
       }),
-    [executer, image, saisie, surAvancement, afficher],
+    [executer, image, saisie, surAvancement, afficher, preRemplir],
   );
 
   const precedente = useCallback(
@@ -188,6 +191,17 @@ export function Annotateur({ surAvancement }: { surAvancement: (a: ProchaineImag
             ))}
           </tbody>
         </table>
+        <p>
+          <label>
+            <input type="checkbox" checked={preRemplir} onChange={(e) => setPreRemplir(e.target.checked)} disabled={envoi} /> pré-remplir avec les modèles
+            (IA-206)
+          </label>
+        </p>
+        {image.propositions && (
+          <p className="alerte" role="status">
+            {Object.keys(image.propositions).length} valeur(s) pré-remplie(s) : vérifiez chacune avant d'enregistrer.
+          </p>
+        )}
         {alerte}
         <div className="boutons-ligne boutons-annotation">
           <button type="button" className="principal" onClick={() => void decider('annoter')} disabled={!peutEnregistrer}>

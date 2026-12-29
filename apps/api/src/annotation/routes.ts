@@ -36,7 +36,7 @@ export function routesAnnotation(photosDir: string): Router {
 
   routeur.get('/next', annotateur, async (req, res, next) => {
     try {
-      const image = await prochaineImage(new mongoose.Types.ObjectId(req.utilisateur!.id));
+      const image = await prochaineImage(new mongoose.Types.ObjectId(req.utilisateur!.id), new Date(), req.query.pre === '1');
       const reponse: ProchaineImage = { image, avancement: await lireAvancement() };
       res.json(reponse);
     } catch (erreur) {

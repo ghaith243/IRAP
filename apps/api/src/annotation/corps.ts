@@ -9,5 +9,5 @@ export function lireAnnotation(corps: unknown): { annotation: CorpsAnnotation } 
   const champs: Champs = {};
   const duree = lireDuree(c.dureeS, champs);
   const attributs = lireAttributs(c.attributs, champs);
-  return Object.keys(champs).length > 0 ? { champs } : { annotation: { decision: 'annoter', attributs, ...duree } };
+  return Object.keys(champs).length > 0 ? { champs } : { annotation: { decision: 'annoter', attributs, ...duree, ...(c.preAnnotee === true ? { preAnnotee: true } : {}) } };
 }

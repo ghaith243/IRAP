@@ -68,6 +68,8 @@ const segmentSchema = new Schema(
     controlePar: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     controleLe: { type: Date, default: null },
     dureeControleS: { type: Number, default: null, min: 0 },
+    // US-209 : photo déclarée inutilisable, attributs saisis à la main.
+    photoInutilisable: { type: Boolean, default: false },
     resultats: {
       type: new Schema(
         Object.fromEntries(CATEGORIES_USAGERS.map((c) => [c, { type: resultatSchema, default: null }])),

@@ -1,6 +1,7 @@
 /** Images d'entraînement : import depuis un dossier, distribution aux annotateurs, enregistrement (IA-201). */
 import {
   csvAnnotations,
+  estValeurAutorisee,
   trajetDe,
   type AvancementAnnotation,
   type CorpsAnnotation,
@@ -22,16 +23,18 @@ interface ImageLue {
   fichier: string;
   statut: StatutAnnotation;
   attributs: { nom: string; valeur: string }[];
+  propositions?: { nom: string; valeur: string }[];
 }
 
 const enValeurs = (attributs: ImageLue['attributs']) => Object.fromEntries(attributs.map((a) => [a.nom, a.valeur])) as ValeursAttributs;
 
-export const versImage = (i: ImageLue): ImageAnnotation => ({
+export const versImage = (i: ImageLue, avecPropositions = false): ImageAnnotation => ({
   id: String(i._id),
   fichier: i.fichier,
   trajet: trajetDe(i.fichier),
   statut: i.statut,
   attributs: i.statut === 'annotee' ? enValeurs(i.attributs) : null,
+  ...(avecPropositions && i.statut === 'a_annoter' && i.propositions?.length ? { propositions: enValeurs(i.propositions) } : {}),
 });
 
 /** Copie les .jpg du dossier et les inscrit en base. Une image déjà importée (même nom) n'est jamais touchée. */
@@ -64,7 +67,7 @@ export async function lireAvancement(): Promise<AvancementAnnotation> {
  * L'image où l'annotateur s'était arrêté, sinon la première qui n'est ouverte chez personne. Elle lui est réservée pour
  * quelques minutes : plusieurs annotateurs travaillent en même temps sans faire deux fois la même.
  */
-export async function prochaineImage(annotateur: Types.ObjectId, maintenant = new Date()): Promise<ImageAnnotation | null> {
+export async function prochaineImage(annotateur: Types.ObjectId, maintenant = new Date(), avecPropositions = false): Promise<ImageAnnotation | null> {
   const reserver = (filtre: Record<string, unknown>) =>
     ImageEntrainement.findOneAndUpdate(
       { statut: 'a_annoter', ...filtre },
@@ -74,7 +77,7 @@ export async function prochaineImage(annotateur: Types.ObjectId, maintenant = ne
   const image =
     (await reserver({ reservePar: annotateur })) ??
     (await reserver({ $or: [{ reservePar: null }, { reserveLe: { $lt: new Date(maintenant.getTime() - RESERVATION_MS) } }] }));
-  return image ? versImage(image) : null;
+  return image ? versImage(image, avecPropositions) : null;
 }
 
 /** null si l'image n'existe pas. On peut revenir sur une image déjà annotée ou écartée. */
@@ -87,7 +90,7 @@ export async function enregistrerAnnotation(id: string, corps: CorpsAnnotation, 
         statut: annote ? 'annotee' : 'ecartee',
         attributs: annote ? Object.entries(corps.attributs).map(([nom, valeur]) => ({ nom, valeur })) : [],
         // Une image revue arrive sans durée : on garde le temps de la première annotation.
-        ...(annote && corps.dureeS !== undefined ? { dureeS: corps.dureeS } : {}),
+        ...(annote && corps.dureeS !== undefined ? { dureeS: corps.dureeS, preAnnotee: corps.preAnnotee === true } : {}),
         annotePar: annotateur,
         annoteLe: new Date(),
         reservePar: null,
@@ -97,6 +100,38 @@ export async function enregistrerAnnotation(id: string, corps: CorpsAnnotation, 
     { returnDocument: 'after' },
   ).lean<ImageLue>();
   return image ? versImage(image) : null;
+}
+
+/** Lit un CSV de ml/preannoter.py. Les images déjà annotées ou d'un trajet exclu ne sont pas touchées. */
+export async function importerPropositions(csv: string, trajetsExclus: string[] = []): Promise<{ images: number; ignorees: number }> {
+  const [entete = '', ...lignes] = csv.split(/\r?\n/).filter(Boolean);
+  const colonnes = entete.split(',');
+  if (colonnes[0] !== 'fichier') throw new Error('La première colonne du CSV doit être « fichier »');
+  let images = 0;
+  for (const ligne of lignes) {
+    const [fichier = '', ...valeurs] = ligne.split(',');
+    const propositions = valeurs
+      .map((valeur, i) => ({ nom: colonnes[i + 1] ?? '', valeur }))
+      .filter((p) => estValeurAutorisee(p.nom, p.valeur));
+    if (trajetsExclus.includes(trajetDe(fichier))) continue;
+    const r = await ImageEntrainement.updateOne({ fichier, statut: 'a_annoter' }, { $set: { propositions } });
+    images += r.matchedCount;
+  }
+  return { images, ignorees: lignes.length - images };
+}
+
+/** Temps moyen d'annotation en secondes, avec et sans pré-remplissage (critère d'IA-206). */
+export async function tempsAnnotation() {
+  const lus = await ImageEntrainement.aggregate<{ _id: boolean; images: number; moyenneS: number }>([
+    // Au-delà de 5 minutes, c'est une pause.
+    { $match: { statut: 'annotee', dureeS: { $ne: null, $lte: 300 } } },
+    { $group: { _id: { $eq: ['$preAnnotee', true] }, images: { $sum: 1 }, moyenneS: { $avg: '$dureeS' } } },
+  ]);
+  const de = (avec: boolean) => {
+    const g = lus.find((x) => x._id === avec);
+    return g ? { images: g.images, moyenneS: Math.round(g.moyenneS * 10) / 10 } : { images: 0, moyenneS: null };
+  };
+  return { avec: de(true), sans: de(false) };
 }
 
 export async function exporterCsv(): Promise<string> {

@@ -51,6 +51,10 @@ export interface SegmentDetail {
   controle: { par: string; le: string } | null;
   /** Scores et étoiles ; null tant que le segment est incomplet (US-301, US-302). */
   calcul: CalculSegment | null;
+  /** La photo a été déclarée inutilisable : les 8 attributs ont été saisis à la main (US-209). */
+  photoInutilisable: boolean;
+  /** Les segments photographiés les plus proches, avant et après, pour aider à la saisie à la main (US-209). */
+  voisins: { numero: number; pkDebut: number; pkFin: number; photo: string }[];
   /** À renvoyer avec la décision : elle est refusée si le segment a changé entre-temps. */
   version: string;
 }
@@ -60,7 +64,7 @@ export type CorpsDecision = {
   version: string;
   /** Temps passé sur l'écran, de l'affichage à la décision (F2.8). */
   dureeS?: number;
-} & ({ decision: 'valider'; attributs: Record<CodeAttribut, string> } | { decision: 'rejeter' });
+} & ({ decision: 'valider'; attributs: Record<CodeAttribut, string>; photoInutilisable?: boolean } | { decision: 'rejeter' });
 
 /** D'où vient une valeur choisie par le valideur, d'après ce que l'IA proposait (F2.4). */
 export function origineDecision(valeurIA: string | null, valeurFinale: string): Origine {

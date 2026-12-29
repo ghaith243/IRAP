@@ -1,6 +1,7 @@
 export * from './accidents';
 export * from './annotation';
 export * from './attributs';
+export * from './avancement';
 export * from './campagnes';
 export * from './comptes';
 export * from './domaine';

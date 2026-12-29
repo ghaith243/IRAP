@@ -1,16 +1,27 @@
+from io import BytesIO
+
+from PIL import Image
 from fastapi.testclient import TestClient
 
 from app.attributs import ATTRIBUTS
-from app.main import app
+from app.main import MODE, VERSION_MODELE, app
 
 client = TestClient(app)
-IMAGE = ("route.jpg", b"\xff\xd8\xff\xe0 fausse image de test", "image/jpeg")
+
+
+def creer_image_test() -> bytes:
+    buffer = BytesIO()
+    Image.new("RGB", (32, 32), color=(80, 120, 160)).save(buffer, format="JPEG")
+    return buffer.getvalue()
+
+
+IMAGE = ("route.jpg", creer_image_test(), "image/jpeg")
 
 
 def test_sante():
     reponse = client.get("/health")
     assert reponse.status_code == 200
-    assert reponse.json() == {"status": "ok", "mode": "simule", "modelVersion": "simule-0.1"}
+    assert reponse.json() == {"status": "ok", "mode": MODE, "modelVersion": VERSION_MODELE}
 
 
 def test_predict_renvoie_les_8_attributs_avec_des_valeurs_autorisees():
@@ -20,7 +31,7 @@ def test_predict_renvoie_les_8_attributs_avec_des_valeurs_autorisees():
     assert set(corps["attributes"]) == set(ATTRIBUTS)
     for code, proposition in corps["attributes"].items():
         assert proposition["value"] in ATTRIBUTS[code]
-        assert 0.5 <= proposition["confidence"] <= 0.99
+        assert 0 <= proposition["confidence"] <= 1
 
 
 def test_predict_est_reproductible():

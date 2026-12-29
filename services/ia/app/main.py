@@ -99,19 +99,36 @@ def predire_onnx(image: bytes) -> Prediction:
 
     attributs_brut: dict[str, dict] = {}
     for nom_tete, sortie in zip(output_names, sorties):
+        # Certains exports ONNX contiennent des têtes qui ne font pas partie du
+        # contrat iRAP actuel (par ex. eclairage ou passage_pieton). Elles ne
+        # doivent pas sortir de l'API ni être assimilées à un autre attribut.
+        if nom_tete not in ATTRIBUTS:
+            continue
         probs = softmax(sortie[0])
         idx_classe = int(np.argmax(probs))
         confiance = round(float(probs[idx_classe]), 2)
 
-        valeurs_autorisees = ATTRIBUTS.get(nom_tete, [])
+        valeurs_autorisees = ATTRIBUTS[nom_tete]
         if idx_classe < len(valeurs_autorisees):
             valeur = valeurs_autorisees[idx_classe]
         else:
-            valeur = valeurs_autorisees[0] if valeurs_autorisees else str(idx_classe)
+            valeur = valeurs_autorisees[0]
 
         attributs_brut[nom_tete] = {"value": valeur, "confidence": confiance}
 
-    return Prediction(modelVersion=VERSION_MODELE, attributes=enrichir_avec_plan_b(attributs_brut))
+    attributs = enrichir_avec_plan_b(attributs_brut)
+    # Le modèle embarqué ne prédit pas toujours les huit attributs du contrat.
+    # Garder la réponse complète, avec un choix neutre qui impose une vérification.
+    for code, valeurs in ATTRIBUTS.items():
+        if code not in attributs:
+            attributs[code] = ValeurProposee(
+                value=valeurs[0],
+                confidence=0.0,
+                statut_ia="non_evalue",
+                plan_b=True,
+            )
+
+    return Prediction(modelVersion=VERSION_MODELE, attributes=attributs)
 
 
 def predire_simule(image: bytes) -> Prediction:

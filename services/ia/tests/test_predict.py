@@ -4,7 +4,7 @@ from PIL import Image
 from fastapi.testclient import TestClient
 
 from app.attributs import ATTRIBUTS
-from app.main import MODE, VERSION_MODELE, app
+from app.main import MODE, VERSION_MODELE, app, output_names
 
 client = TestClient(app)
 
@@ -32,6 +32,10 @@ def test_predict_renvoie_les_8_attributs_avec_des_valeurs_autorisees():
     for code, proposition in corps["attributes"].items():
         assert proposition["value"] in ATTRIBUTS[code]
         assert 0 <= proposition["confidence"] <= 1
+        if MODE == "onnx" and code not in output_names:
+            assert proposition["confidence"] == 0
+            assert proposition["statut_ia"] == "non_evalue"
+            assert proposition["plan_b"] is True
 
 
 def test_predict_est_reproductible():

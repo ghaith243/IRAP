@@ -137,6 +137,8 @@ const ACCES: LigneAcces[] = [
   { methode: 'GET', chemin: '/campaigns/:id/worst', acces: ['consultant'], appel: (c) => `/campaigns/${c.idCampagneEnCours}/worst` },
   { methode: 'GET', chemin: '/campaigns/:id/stats', acces: ['consultant'], appel: (c) => `/campaigns/${c.idCampagneEnCours}/stats` },
   { methode: 'POST', chemin: '/campaigns/:id/compute', acces: ADMIN, appel: (c) => `/campaigns/${c.idCampagneEnCours}/compute` },
+  // Simulation de contre-mesures (US-308).
+  { methode: 'POST', chemin: '/segments/:id/simulate', acces: ['consultant'], appel: (c) => `/segments/${c.idSegment}/simulate`, corps: () => ({ mesures: ['glissiere'] }), succes: 409 },
   // Validation des segments (US-206).
   { methode: 'GET', chemin: '/campaigns/:id/segments', acces: ['valideur'], appel: (c) => `/campaigns/${c.idCampagneEnCours}/segments` },
   { methode: 'GET', chemin: '/segments/:id', acces: ['valideur', 'consultant'], appel: (c) => `/segments/${c.idSegment}` },

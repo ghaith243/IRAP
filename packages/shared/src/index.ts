@@ -13,3 +13,4 @@ export * from './trafic';
 export * from './sections';
 export * from './troncons';
 export * from './validation';
+export * from './simulation';

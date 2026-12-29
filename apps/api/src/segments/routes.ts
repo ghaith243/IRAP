@@ -1,12 +1,14 @@
 /**
- * Segments (US-206) : GET /segments/:id (valideur et consultant) et PUT /segments/:id/attributes (valideur).
+ * Segments (US-206) : GET /segments/:id (valideur et consultant), POST /segments/:id/simulate (consultant, US-308) et PUT /segments/:id/attributes (valideur).
  * La liste des segments d'une campagne est dans campagnes/routes.ts (GET /campaigns/:id/segments).
  */
+import { CODES_CONTRE_MESURES, type CodeContreMesure } from '@irap/shared';
 import { Router, type Response } from 'express';
 import mongoose from 'mongoose';
 import { exigerRole } from '../auth/middleware';
 import { repondreErreur } from '../erreurs';
 import { calculerCampagne } from '../etoiles/calcul';
+import { simulerSegment } from '../etoiles/simulation';
 import { Campaign, Segment } from '../models';
 import { lireDecision } from './decision';
 import { enregistrerDecision, lireSegment } from './segments';
@@ -22,6 +24,23 @@ export function routesSegments(): Router {
       if (!mongoose.isValidObjectId(req.params.id)) return introuvable(res);
       const segment = await lireSegment(req.params.id);
       return segment ? res.json(segment) : introuvable(res);
+    } catch (erreur) {
+      next(erreur);
+    }
+  });
+
+  // US-308 : POST pour envoyer la liste des contre-mesures, mais rien n'est enregistré.
+  routeur.post('/:id/simulate', exigerRole('consultant'), async (req, res, next) => {
+    try {
+      const id = String(req.params.id);
+      if (!mongoose.isValidObjectId(id)) return introuvable(res);
+      const mesures: unknown = req.body?.mesures;
+      if (!Array.isArray(mesures) || !mesures.every((m) => (CODES_CONTRE_MESURES as unknown[]).includes(m))) {
+        return repondreErreur(res, 400, 'requete_invalide', 'Requête invalide', { mesures: `Une liste parmi : ${CODES_CONTRE_MESURES.join(', ')}` });
+      }
+      const simulation = await simulerSegment(id, mesures as CodeContreMesure[]);
+      if (simulation === 'incomplet') return repondreErreur(res, 409, 'segment_incomplet', 'Ce segment n’a pas encore d’étoiles');
+      return simulation ? res.json(simulation) : introuvable(res);
     } catch (erreur) {
       next(erreur);
     }
